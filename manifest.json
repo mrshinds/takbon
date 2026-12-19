@@ -1,0 +1,64 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "short_name": "__MSG_short__",
+  "version": "3.0.0",
+  "default_locale": "en",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl1MQQ9wkZQ5T18ML20200fOfy0Y7V0o8NIHH6HgZnRLylx4mBsD5koiS9fiWZehFSkZEygHjCqfGmfvRD0BN5nSlk1RPKEQD3Z5mYB/tKRxBkJcp8wk52id/EAuCxXvS5KpxD0lzOVCoZJzOcAenuIUdU8GahfiKtGrKPVxGwIDW0MXqRTcpy2qauzx5XcsXeVpq+i9oZo4LXi0C8a1mix0QYuK+U6oQlyv2fUFnQhdg+GQ9YVQ378g4gywT+8XKSyce2asQ3tgHo/APMIKcggKF73D1uYxguj9/HdYv7uhAXkHw3thZ1S3NcGFsEXa0nm4CPZfCO29naSFFfacAowIDAQAB",
+  "description": "__MSG_desc__",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "unlimitedStorage",
+    "downloads",
+    "downloads.ui",
+    "contextMenus",
+    "clipboardWrite"
+  ],
+  "optional_host_permissions": [
+    "https://claude.ai/*"
+  ],
+  "action": {
+    "default_title": "__MSG_action__",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options.html",
+  "commands": {
+    "capture-full": {
+      "suggested_key": { "default": "Alt+Shift+F" },
+      "description": "__MSG_cmdFull__"
+    },
+    "capture-visible": {
+      "suggested_key": { "default": "Alt+Shift+V" },
+      "description": "__MSG_cmdVisible__"
+    },
+    "capture-region": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "__MSG_cmdRegion__"
+    },
+    "capture-element": {
+      "suggested_key": { "default": "Alt+Shift+E" },
+      "description": "__MSG_cmdElement__"
+    },
+    "capture-copy": {
+      "description": "__MSG_cmdCopy__"
+    }
+  }
+}

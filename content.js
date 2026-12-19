@@ -1,0 +1,1084 @@
+(() => {
+  if (window.__takbon) return;
+  const st = (window.__takbon = { saved: new Map(), styleEl: null, scroller: null, orig: null, hiddenBottom: [], outside: [], target: null, opts: {}, modal: null, corners: [], floatLow: [] });
+  const ACCENT = '#d9533b', NAVY = '#25231f'; // 고르는 테두리는 인주색, 꼬리표는 먹색
+  /* 화면 말: 한국어가 원문, 한국어 크롬이 아니면 strings.js의 영어(설정의 화면 언어를 따른다) */
+  const EN = globalThis.TAKBON_EN || {};
+  let LANG = /^ko\b/i.test(chrome.i18n.getUILanguage()) ? 'ko' : 'en';
+  chrome.storage.sync.get('lang').then(o => { if (o.lang === 'ko' || o.lang === 'en') LANG = o.lang; }).catch(() => {});
+  const t = (ko, v) => { let s = LANG === 'en' && EN[ko] != null ? EN[ko] : ko; if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m)); return s; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const raf2 = () => Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), sleep(150)]);
+
+  /* ---------- 스크롤 대상 ---------- */
+  const setScroll = y => { if (st.scroller) st.scroller.scrollTop = y; else if (!st.modal) window.scrollTo(window.scrollX, y); };   // 모달이 떠 있으면 창은 건드리지 않는다
+  const getScroll = () => (st.scroller ? st.scroller.scrollTop : st.modal ? 0 : window.scrollY);
+
+  function findInnerScroller() {
+    let best = null, bestScore = 0;
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.scrollHeight - el.clientHeight < 80) continue;
+      if (!/(auto|scroll|overlay)/.test(getComputedStyle(el).overflowY)) continue;
+      const r = el.getBoundingClientRect();
+      const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+      if (w <= 0 || h <= 0 || w * h < innerWidth * innerHeight * 0.4) continue;
+      if (w * h > bestScore) { bestScore = w * h; best = el; }
+    }
+    return best;
+  }
+
+  /* ---------- 열린 모달 ----------
+   * 모달(대화 상자)이 떠 있으면 사용자가 보는 것은 모달이다. 창은 그대로 두고 모달 속 스크롤 상자를 펼쳐 찍은 뒤 모달 틀로 잘라 낸다.
+   * 모달로 보는 것: ① showModal()로 연 <dialog> ② aria-modal="true"·role="dialog" 가운데 화면을 막고 있는 것
+   *   (배경막이 깔렸거나, 화면을 다 덮는 고정 층에 싸여 있거나, aria-modal이면서 긴 페이지의 스크롤이 잠겼을 때)
+   * ③ 표시가 없어도 화면 가운데의 고정 층이 배경막 위에 떠 있을 때.
+   * 페이지 스크롤 잠금(overflow:hidden)은 사용자 스크롤만 막고 스크립트 scrollTo는 먹으므로, 창을 내려 보기 전에 먼저 본다 */
+  const SEEN = { opacityProperty: true, visibilityProperty: true };
+  const seen = el => el.checkVisibility ? el.checkVisibility(SEEN) : el.getClientRects().length > 0;
+  const visOf = r => { const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); return w > 0 && h > 0 ? { w, h } : null; };
+  const fullBox = r => { const v = visOf(r); return !!v && v.w >= innerWidth * 0.9 && v.h >= innerHeight * 0.9; };   // 화면을 (거의) 다 덮는가
+  const posOf = el => getComputedStyle(el).position;
+  const solidBox = el => { const r = el.getBoundingClientRect(); return r.width >= 4 && r.height >= 4; };
+  /* 배경막 같은 덮개: 화면을 다 덮고 속에 보이는 것이 없다 */
+  const backdropish = el => fullBox(el.getBoundingClientRect()) && ![...el.children].some(c => solidBox(c) && seen(c));
+  function tinted(el) {                                   // 반투명하게 칠했는가(rgba 배경, 불투명 배경 + opacity, 배경 흐림)
+    const cs = getComputedStyle(el), m = cs.backgroundColor.match(/[\d.]+/g), a = m ? (m.length > 3 ? +m[3] : 1) : 0;
+    if (cs.backdropFilter && cs.backdropFilter !== 'none') return true;
+    return a > 0 && (a < 1 || +cs.opacity < 1);
+  }
+  function rootLocked() {                                 // 페이지 스크롤이 잠겼는가(html, 또는 html이 visible일 때 body의 overflow)
+    const h = getComputedStyle(document.documentElement).overflowY, b = document.body ? getComputedStyle(document.body).overflowY : 'visible';
+    return /hidden|clip/.test(h) || (h === 'visible' && /hidden|clip/.test(b));
+  }
+  /* (x, y)에서 top(모달) 바로 아래 깔린 것이 배경막인가: 모달과 그 조상을 건너뛰고 처음 만나는 것이 반투명 덮개여야 한다 */
+  function scrimAt(x, y, top) {
+    for (const el of document.elementsFromPoint(x, y)) {
+      if (el === document.documentElement || el === document.body) return null;
+      if (top.contains(el) || el.contains(top) || !seen(el)) continue;
+      return backdropish(el) && tinted(el) ? el : null;
+    }
+    return null;
+  }
+  /* 화면에 드러난 상자: 자신이 크기 0이면(속이 모두 고정 층인 감싸개) 보이는 자손 가운데 가장 큰 것 */
+  function shownBox(el) {
+    if (!seen(el)) return null;
+    let best = null, area = 0, n = 0;
+    for (const c of [el, ...el.querySelectorAll('*')]) {
+      if (++n > 3000) break;
+      const r = c.getBoundingClientRect(), v = visOf(r);
+      if (v && v.w >= 40 && v.h >= 40 && v.w * v.h > area && (c === el || seen(c))) { area = v.w * v.h; best = r; }
+      if (c === el && best) break;
+    }
+    return best;
+  }
+  /* 모달을 감싼 층: 위로 올라가며 모달(과 배경막·빈 상자)만 품은 조상까지 R로 넓힌다. 다른 내용을 품은 조상(앱 틀)에서 멈춘다.
+   * layer: 그 사이 또는 모달 속에 화면을 다 덮는 고정 층이 있으면 그것 */
+  function layerOf(D) {
+    // 화면을 다 덮고 누르는 것을 막는 고정 층(pointer-events:none인 알림·쿠키 막대 틀은 페이지를 막지 않는다)
+    const blocking = el => { const cs = getComputedStyle(el); return cs.position === 'fixed' && cs.pointerEvents !== 'none' && fullBox(el.getBoundingClientRect()); };
+    // 모달 곁에 띄워 놓은 작은 단추(닫기·위로)는 다른 내용으로 치지 않는다
+    const minor = c => { const p = posOf(c); if (p !== 'absolute' && p !== 'fixed') return false; const r = c.getBoundingClientRect(); return r.width * r.height < innerWidth * innerHeight * 0.05; };
+    let R = D, layer = blocking(D) ? D : null;
+    for (let child = D, n = D.parentElement; !layer && n && n !== document.body && n !== document.documentElement; child = n, n = n.parentElement) {
+      if ([...n.children].some(c => c !== child && solidBox(c) && seen(c) && !backdropish(c) && !minor(c))) break;
+      R = n;
+      if (blocking(n)) layer = n;
+    }
+    if (!layer) {
+      let k = 0;
+      for (const el of D.querySelectorAll('*')) { if (++k > 2000) break; if (blocking(el) && seen(el)) { layer = el; break; } }
+    }
+    return { R, layer };
+  }
+  function findModal() {
+    if (!document.body) return null;
+    const de = document.documentElement, found = [];
+    const tall = Math.max(de.scrollHeight, document.body.scrollHeight) > innerHeight + 8, locked = rootLocked();
+    for (const D of document.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"], [role="alertdialog"]')) {
+      const box = shownBox(D);
+      if (!box) continue;
+      const cx = (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2, cy = (Math.max(box.top, 0) + Math.min(box.bottom, innerHeight)) / 2;
+      let ok = false;
+      try { ok = D.localName === 'dialog' && D.matches(':modal'); } catch { }
+      const { R, layer } = layerOf(D);
+      ok = ok || !!layer || !!scrimAt(cx, cy, D) || (D.getAttribute('aria-modal') === 'true' && locked && tall);
+      if (ok) found.push({ D, R, cx, cy });
+    }
+    if (found.length) {                                  // 여럿이면 맨 위에 보이는 것(가운데를 차지한 것), 그중 문서에서 나중 것
+      const top = found.filter(f => { const el = document.elementFromPoint(f.cx, f.cy); return el && (f.D.contains(el) || f.R.contains(el)); });
+      return (top.length ? top : found).pop();
+    }
+    const cx = innerWidth / 2, cy = innerHeight / 2, T = document.elementFromPoint(cx, cy);
+    if (!T || T === de || T === document.body) return null;
+    let P = null;
+    for (let n = T; n && n !== document.body && n !== de; n = n.parentElement) if (posOf(n) === 'fixed') { P = n; break; }   // 가장 가까운 고정 조상
+    if (!P || !scrimAt(cx, cy, T)) return null;
+    return { D: P, R: layerOf(P).R, cx, cy };
+  }
+  /* 모달 속 스크롤 상자: 내용이 넘치는 것 가운데 화면에 드러난 넓이가 가장 큰 것(좁은 모달도 고르게 넓이 하한은 두지 않는다) */
+  function modalScroller(R) {
+    let best = null, area = 0, n = 0;
+    for (const el of [R, ...R.querySelectorAll('*')]) {
+      if (++n > 6000) break;
+      if (/^(TEXTAREA|SELECT|INPUT|IFRAME)$/.test(el.tagName) || el.scrollHeight - el.clientHeight < 8) continue;
+      if (!/(auto|scroll|overlay)/.test(getComputedStyle(el).overflowY)) continue;
+      const v = visOf(el.getBoundingClientRect());
+      if (!v || v.w < 40 || v.h < 40 || !seen(el)) continue;
+      if (v.w * v.h > area) { area = v.w * v.h; best = el; }
+    }
+    return best;
+  }
+  /* 모달 틀: 대화 상자에서 스크롤 상자로 내려가며 처음 만나는 「화면을 다 덮지 않는」 상자.
+   * 그런 것이 없으면(화면 전체가 스크롤되는 모달) 속으로 내려가 가장 큰 상자. 찾은 상자를 품은 틀이 있으면 그 틀까지 넓힌다 */
+  function frameOf(D, R, sc) {
+    const box = el => { const r = el.getBoundingClientRect(); return r.width >= 8 && r.height >= 8 ? r : null; };
+    const real = el => { const r = box(el); return !!r && seen(el) && !fullBox(r); };
+    let F = null, from = D;
+    if (sc && D.contains(sc)) {
+      const path = [];
+      for (let n = sc; n && n !== D; n = n.parentElement) path.unshift(n);
+      F = [D, ...path].find(real) || null;
+      from = sc;
+    } else if (real(D)) F = D;
+    for (let depth = 0; !F && from && depth < 8; depth++) {
+      let best = null, area = 0;
+      for (const c of from.children) {
+        if (!seen(c) || backdropish(c)) continue;
+        const r = box(c);
+        if (r && r.width * r.height > area) { area = r.width * r.height; best = c; }
+      }
+      if (!best) break;
+      if (real(best)) F = best; else from = best;
+    }
+    if (!F) return null;
+    for (let n = F.parentElement; n && n !== document.body && R.contains(n); n = n.parentElement) {
+      if (real(n)) F = n; else if (box(n)) break;            // 화면 전체 층에서 멈추고, 크기 0인 감싸개는 건너뛴다
+    }
+    return F;
+  }
+  /* 모달 뒤 페이지를 가린다: 모달 틀로 자른 가장자리에 뒤쪽 페이지 조각이 화면마다 되풀이돼 찍히지 않게.
+   * 배경막(화면을 다 덮는 빈 덮개)은 남기고, 배경막을 품은 덩어리는 속으로 들어가 나머지만 가린다 */
+  function hideBehind(R) {
+    const scrims = scanPositioned().filter(({ el, cs }) => cs.position === 'fixed' && !R.contains(el) && backdropish(el)).map(p => p.el);
+    const cover = el => {
+      if (el.id === '__takbon_ui' || /^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT|HEAD|TITLE)$/.test(el.tagName) || scrims.includes(el) || backdropish(el)) return;
+      if (scrims.some(s => el.contains(s))) { for (const c of el.children) cover(c); return; }
+      hide(el);
+    };
+    for (let node = R; node && node !== document.body && node !== document.documentElement && node.parentElement; node = node.parentElement)
+      for (const sib of node.parentElement.children) if (sib !== node) cover(sib);
+  }
+  /* 모달 틀 위에 떠서 스크롤해도 움직이지 않는 것(바깥에서 틀에 겹쳐 놓은 닫기 단추, 스크롤 상자 속 고정 요소)은 첫 화면에만 */
+  function floatersOver(R, F, sc, top, bottom) {
+    const out = [], fr = F.getBoundingClientRect();
+    let n = 0;
+    for (const el of R.querySelectorAll('*')) {
+      if (++n > 4000) break;
+      if (el.contains(sc) || out.some(o => o.contains(el))) continue;
+      const p = posOf(el);
+      if (sc.contains(el) ? p !== 'fixed' : (p !== 'absolute' && p !== 'fixed')) continue;   // 스크롤 상자 속은 고정된 것만, 바깥은 띄워 놓은 것만
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1 || r.bottom <= top + 1 || r.top >= bottom - 1 || r.right <= fr.left || r.left >= fr.right) continue;
+      if (!seen(el) || backdropish(el)) continue;
+      out.push(el);
+    }
+    return out;
+  }
+  /* 위·아래 변이 띠 안에 든 상자(스크롤 상자에서 틀까지)는 이어 붙인 곳마다 자국이 남는다.
+   * 둥근 모서리는 화면에 따라 펴고(첫 화면은 아래만, 마지막 화면은 위만 편다), 포커스 테두리(outline)는 캡처하는 동안 끈다 */
+  function cornersIn(sc, F, top, bottom) {
+    const out = [], stop = F && F.contains(sc) ? F : sc;   // 틀이 스크롤 상자 속이면(내용과 함께 움직이면) 스크롤 상자만
+    for (let n = sc; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n), r = n.getBoundingClientRect();
+      const rad = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius'].map(p => cs.getPropertyValue(p));
+      const vr = v => { const s = v.split(' ')[1] || v.split(' ')[0]; return s.endsWith('%') ? parseFloat(s) / 100 * r.height : parseFloat(s) || 0; };   // 세로 반지름
+      const tr = Math.max(vr(rad[0]), vr(rad[1])), br = Math.max(vr(rad[2]), vr(rad[3]));
+      const t = tr > 0 && r.top < bottom && r.top + tr > top, b = br > 0 && r.bottom > top && r.bottom - br < bottom;   // 모서리 곡선이 띠에 걸치는가(변이 화면 밖이어도)
+      if (t || b) { keep(n); out.push({ el: n, rad, t, b }); }
+      const edge = (r.top >= top - 8 && r.top < bottom) || (r.bottom > top && r.bottom <= bottom + 8);
+      if (edge && cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) { keep(n); n.style.setProperty('outline', 'none', 'important'); }
+      if (n === stop) break;
+    }
+    return out;
+  }
+  function shapeCorners(first, last) {
+    for (const { el, rad, t, b } of st.corners) {
+      const flatTop = t && !first, flatBottom = b && !last;
+      el.style.setProperty('border-top-left-radius', flatTop ? '0px' : rad[0], 'important');
+      el.style.setProperty('border-top-right-radius', flatTop ? '0px' : rad[1], 'important');
+      el.style.setProperty('border-bottom-left-radius', flatBottom ? '0px' : rad[2], 'important');
+      el.style.setProperty('border-bottom-right-radius', flatBottom ? '0px' : rad[3], 'important');
+    }
+  }
+
+  /* ---------- 인라인 스타일 저장·복원 ---------- */
+  function keep(el) { if (!st.saved.has(el)) st.saved.set(el, el.getAttribute('style')); }
+  function hide(el) { keep(el); el.style.setProperty('visibility', 'hidden', 'important'); el.style.setProperty('transition', 'none', 'important'); }
+  function unkeep(el) {
+    if (!st.saved.has(el)) return;
+    const v = st.saved.get(el);
+    // 크롬은 인라인 스타일을 늦게 속성에 반영한다: 먼저 읽어서 반영을 끝낸 뒤 지워야 빈 style=""이 남지 않는다
+    if (v === null) { el.getAttribute('style'); el.removeAttribute('style'); } else el.setAttribute('style', v);
+    st.saved.delete(el);
+  }
+
+  function scanPositioned() {
+    const out = [];
+    if (!document.body) return out;
+    for (const el of document.body.querySelectorAll('*')) {
+      if (el.id === '__takbon_ui') continue;
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+      if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      out.push({ el, cs, r });
+    }
+    return out;
+  }
+
+  function neutralizeSticky() {
+    for (const { el, cs } of scanPositioned()) {
+      if (cs.position !== 'sticky') continue;
+      if (st.target && (el.contains(st.target) || st.target.contains(el))) continue;   // 고른 요소가 걸린 끈끈이는 그대로(잰 자리가 바뀌지 않게)
+      keep(el);
+      el.style.setProperty('position', 'relative', 'important');
+      el.style.setProperty('top', 'auto', 'important');
+      el.style.setProperty('bottom', 'auto', 'important');
+    }
+  }
+
+  /* 끈끈이가 지금 화면 위나 아래에 붙어 있는가 */
+  function stuckNow(el, cs, r) {
+    r = r || el.getBoundingClientRect();
+    const t = parseFloat(cs.top), b = parseFloat(cs.bottom);
+    return (!isNaN(t) && scrollY > 0 && Math.abs(r.top - t) < 2) || (!isNaN(b) && Math.abs(innerHeight - r.bottom - b) < 2);
+  }
+  /* 상자 겹침(크기 0인 상자도 다룬다) · 화면이나 주어진 상자에 실제로 드러나는가(overflow로 잘라 내는 조상에 가려지지 않았는가) */
+  const ov = (a0, a1, b0, b1) => a1 > a0 ? b1 > b0 && a0 < b1 && a1 > b0 : a0 >= b0 && a0 <= b1;   // 크기 0인 것은 경계에 닿아도 겹친 것으로
+  const holds = (a, b) => a.left <= b.left + 1 && a.right >= b.right - 1 && a.top <= b.top + 1 && a.bottom >= b.bottom - 1;   // a가 b를 통째로 품는가
+  const tallLayer = r => r.height >= innerHeight * 0.6;   // 배경·앱 틀·옆 막대처럼 화면 높이 대부분을 차지하는 고정 층
+  const overlaps = (q, a) => ov(q.left, q.right, a.left, a.right) && ov(q.top, q.bottom, a.top, a.bottom);
+  function exposed(el, box) {
+    const q = el.getBoundingClientRect();
+    if (!overlaps(q, box || { left: 0, top: 0, right: innerWidth, bottom: innerHeight })) return false;
+    for (let n = el.parentElement; n && n !== document.documentElement && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      if (!overlaps(q, n.getBoundingClientRect())) return false;
+    }
+    return true;
+  }
+
+  /* 안쪽 스크롤 앱: 스크롤 상자 바깥에 있으면서 캡처 띠(top~bottom)에 걸친 덩어리(옆 칸·오른쪽 막대 등).
+   * 스크롤해도 제자리에 있으므로 화면마다 되풀이해 찍힌다 → 첫 화면에만 남기고 다음 화면부터 숨긴다.
+   * 스크롤 상자를 품은 조상은 건드리지 않고, 띠 위(머리글)·아래(바닥 막대)에만 있는 것도 그대로 둔다.
+   * stop: 여기까지만 올라간다(모달은 모달 틀 안쪽만 — 배경막·뒤쪽 페이지는 그대로) */
+  function outsideBlocks(scroller, top, bottom, stop) {
+    const out = [];
+    for (let node = scroller; node && node !== stop && node !== document.body && node.parentElement; node = node.parentElement) {
+      for (const sib of node.parentElement.children) {
+        if (sib === node || sib.id === '__takbon_ui' || /^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT)$/.test(sib.tagName)) continue;
+        const cs = getComputedStyle(sib);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed') continue;   // 고정 요소는 따로(바닥 막대 규칙)
+        const r = sib.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1 || r.bottom <= top + 1 || r.top >= bottom - 1 || r.right <= 0 || r.left >= innerWidth) continue;
+        out.push(sib);
+      }
+    }
+    return out;
+  }
+
+  /* ---------- 준비 · 단계 · 복원 ---------- */
+  async function prepare(msg) {
+    st.opts = msg.opts || {};
+    if (!msg.region) st.target = null;                     // 지난 요소 캡처의 대상이 남아 전체 캡처에 끼어들지 않게
+    st.orig = { x: scrollX, y: scrollY, inner: null };
+    st.scroller = null; st.hiddenBottom = []; st.outside = []; st.modal = null; st.corners = []; st.floatLow = [];
+    st.rect = msg.region && msg.rect ? msg.rect : null;   // 범위 캡처면 찍을 상자(페이지 좌표): 이미지 기다리기는 이 상자와 겹치는 것만
+    st.wait = msg.region ? 12000 : 6000;                   // 캡처 한 번에 이미지를 기다리는 시간 총량(ms)
+    let css = 'html,body{scroll-behavior:auto!important;scroll-snap-type:none!important}';
+    if (!msg.region) css += 'html,body{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important}';
+    if (st.opts.disableTransitions) css += '*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}';
+    st.styleEl = document.createElement('style');
+    st.styleEl.textContent = css;
+    document.documentElement.appendChild(st.styleEl);
+    await raf2();
+    if (msg.region) {                                   // 범위: 끈끈이는 제자리에 두어 한 번만(머리글·탭 막대가 화면마다 찍히거나 빈칸이 생기지 않게)
+      neutralizeSticky(); await raf2();
+      const ch = document.compatMode === 'CSS1Compat' ? document.documentElement.clientHeight : innerHeight;
+      return { vw: innerWidth, vh: Math.min(innerHeight, ch || innerHeight) };   // 가로 스크롤 막대 줄은 빼고 이어 붙인다
+    }
+
+    const modal = findModal();
+    if (modal) {                                        // 모달: 창은 그대로 두고 모달 속 스크롤 상자를 펼친다(없으면 한 화면)
+      st.modal = modal;
+      const el = modalScroller(modal.R);
+      if (el) useScroller(el);
+      hideBehind(modal.R);
+      await raf2();
+    } else {
+      window.scrollTo(scrollX, 1e7); await raf2();
+      if (window.scrollY < 8) {
+        const el = findInnerScroller();
+        if (el) {
+          useScroller(el);
+          window.scrollTo(st.orig.x, st.orig.y);           // 재 보느라 내린 창은 제자리로
+          await raf2();
+        }
+      }
+    }
+    if (st.opts.hideFixed) neutralizeSticky();             // 끈끈이(sticky) 요소는 제자리에 두어 한 번만 찍히게(창·안쪽 스크롤 모두)
+
+    const max = Math.max(1, st.opts.maxScreens || 80);
+    const stepH = st.scroller ? st.scroller.clientHeight : innerHeight;
+    if (st.opts.preScroll) {
+      // 끝까지 훑은 뒤, 훑는 동안 받기 시작한 이미지(쿠팡 상세처럼 받기 전 높이 0인 것)가 받아질 때까지 잠깐 기다린다.
+      // 받아지며 페이지가 길어졌으면 늘어난 곳을 이어서 훑는다(기다림은 모두 합쳐 5초까지)
+      const docH = () => st.scroller ? st.scroller.scrollHeight : Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+      const ALL = { left: -1e7, top: -1e7, right: 1e7, bottom: 1e7 }, t0 = Date.now();
+      let from = 0;
+      for (let round = 0; round < 4; round++) {
+        let prev = -1;
+        for (let n = 0; n < max; n++) {
+          setScroll(from + n * stepH); await sleep(110);
+          const g = getScroll();
+          if (g === prev) break;
+          prev = g;
+        }
+        const h0 = docH(), left = 5000 - (Date.now() - t0);
+        if (left <= 0) break;
+        await settleImages(left, { box: ALL, mark: false });   // 여기서 시간이 다 돼도 '멈춤'으로 표시하지 않는다(화면마다 다시 기다린다)
+        if (docH() <= h0 + 2) break;
+        from = getScroll();
+      }
+    }
+    setScroll(1e7); await sleep(120);
+    let S = getScroll();                                   // 배율 2에서는 0.5px 단위로 멈출 수 있어 반올림하지 않는다
+    setScroll(0); await sleep(250); await raf2();
+
+    let rt = 0, rh = innerHeight;
+    if (st.scroller) {                                   // 띠 = 스크롤 상자 속 보이는 곳(정수 px로 안쪽에 맞춘다: clientHeight는 반올림돼 0.5px 넘칠 수 있다)
+      const r = st.scroller.getBoundingClientRect(), cs = getComputedStyle(st.scroller);
+      rt = Math.max(0, Math.ceil(r.top + parseFloat(cs.borderTopWidth) - 0.01));
+      rh = Math.max(50, Math.floor(Math.min(r.bottom - parseFloat(cs.borderBottomWidth), innerHeight) + 0.01) - rt);
+    }
+    const cap = (max - 1) * rh, truncated = S > cap;
+    if (truncated) S = cap;
+
+    let clip = null;                                     // 결과로 남길 상자(이어 붙인 그림 좌표). 모달이면 모달 틀 + 둘레의 배경막 조금
+    if (st.modal) {
+      const F = frameOf(st.modal.D, st.modal.R, st.scroller);
+      if (st.scroller) {
+        if (st.opts.hideFixed) {
+          st.outside = outsideBlocks(st.scroller, rt, rt + rh, F && F.contains(st.scroller) ? F : st.scroller);
+          if (F) for (const el of floatersOver(st.modal.R, F, st.scroller, rt, rt + rh)) {   // 띠 위쪽에 뜬 것은 첫 화면에만, 아래쪽은 마지막 화면에만
+            if (st.outside.includes(el)) continue;
+            const r = el.getBoundingClientRect();
+            (r.top + r.bottom > rt * 2 + rh ? st.floatLow : st.outside).push(el);
+          }
+        }
+        st.corners = cornersIn(st.scroller, F, rt, rt + rh);
+      }
+      if (F) {
+        const r = F.getBoundingClientRect(), H = innerHeight + S;
+        const top = r.top, bot = r.bottom + (st.scroller && F.contains(st.scroller) ? S : 0);   // 틀의 아래 변은 마지막 화면에서 찍힌다
+        const M = Math.max(0, Math.min(24, r.left, innerWidth - r.right, top, H - bot));      // 둘레 폭은 네 변 모두 같게
+        const x0 = Math.max(0, Math.floor(r.left - M)), x1 = Math.min(innerWidth, Math.ceil(r.right + M));
+        const y0 = Math.max(0, Math.floor(top - M)), y1 = Math.min(H, Math.ceil(bot + M));
+        if (x1 - x0 >= 40 && y1 - y0 >= 40) clip = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      }
+    } else if (st.scroller && st.opts.hideFixed) st.outside = outsideBlocks(st.scroller, rt, rt + rh);
+    return { vw: innerWidth, vh: innerHeight, rt, rh, S, truncated, clip, modal: !!st.modal };
+  }
+
+  function useScroller(el) {                             // 안쪽 스크롤 상자: 스크롤 막대가 화면마다 찍히지 않게 숨기고, 부드러운 스크롤·자석 멈춤은 끈다
+    st.scroller = el; st.orig.inner = el.scrollTop;
+    keep(el);
+    el.style.setProperty('scrollbar-width', 'none', 'important');
+    el.style.setProperty('scroll-behavior', 'auto', 'important');
+    el.style.setProperty('scroll-snap-type', 'none', 'important');
+  }
+
+  /* 화면에 들어온 이미지가 아직 받아지는 중이면 잠깐 기다린다(상품 상세처럼 늦게 불러오는 이미지가 빈칸으로 찍히지 않게) */
+  const stuck = new WeakSet();                           // 한 번 기다려도 끝나지 않은 이미지는 다시 기다리지 않는다
+  /* limit: 최대로 기다릴 시간 · stall: 이만큼 동안 하나도 끝나지 않으면 그만(브라우저는 한 사이트에서 몇 장씩만 받으므로 줄어드는 동안은 더 기다린다) */
+  async function settleImages(limit, { mark = true, box = null, alive = null, stall = 0 } = {}) {
+    const t0 = Date.now();
+    let least = Infinity, moved = t0;
+    for (;;) {
+      if (alive && !alive()) return;
+      const busy = [];
+      for (const img of document.images) {
+        if (img.complete || stuck.has(img) || !img.getClientRects().length) continue;   // 숨긴(display:none) 것은 받지 않는다
+        if (st.modal && !st.modal.R.contains(img)) continue;                            // 모달이면 모달 속 이미지만(뒤쪽 페이지는 가려 두었다)
+        if (exposed(img, box)) busy.push(img);        // 아직 0px인 것도 기다리되, 화면 밖·잘려 가려진 것(접힌 「더보기」·넘긴 슬라이드)은 받아지지 않으니 건너뛴다
+      }
+      if (!busy.length) return;
+      const now = Date.now();
+      if (busy.length < least) { least = busy.length; moved = now; }
+      if (now - t0 >= limit || (stall && now - moved >= stall)) { if (mark) for (const img of busy) stuck.add(img); return; }
+      await sleep(80);
+    }
+  }
+
+  async function step(msg) {
+    setScroll(msg.y);
+    await sleep(st.opts.scrollDelay || 150); await raf2();
+    if (st.wait > 0) {
+      const t = Date.now(), r = st.rect;
+      const box = r ? { left: Math.max(0, r.x - scrollX), right: Math.min(innerWidth, r.x + r.w - scrollX), top: Math.max(0, r.y - scrollY), bottom: Math.min(innerHeight, r.y + r.h - scrollY) } : null;
+      await settleImages(Math.min(msg.regionMode ? 2500 : 1500, st.wait), { box });
+      st.wait -= Date.now() - t;
+    }
+    if (msg.regionMode) {                                    // 찍을 상자를 덮는 떠 있는 막대만 숨긴다. 상자를 통째로 품은 높은 층(배경·앱 틀)은 보이는 그대로
+      const q = st.rect, bv = q ? { left: Math.max(0, q.x - scrollX), right: Math.min(innerWidth, q.x + q.w - scrollX), top: Math.max(0, q.y - scrollY), bottom: Math.min(innerHeight, q.y + q.h - scrollY) } : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      for (const { el, cs, r } of scanPositioned()) {
+        if (st.target && (el.contains(st.target) || st.target.contains(el))) continue;
+        if (!(cs.position === 'fixed' || stuckNow(el, cs, r))) continue;
+        if (!overlaps(r, bv) || (tallLayer(r) && holds(r, bv))) continue;
+        hide(el);
+      }
+      await raf2();
+    } else if (st.modal) {                                   // 모달: 창이 그대로라 고정 요소(배경막·모달 층)는 화면마다 같은 자리 — 그대로 둔다
+      shapeCorners(!!msg.first || !!msg.single, !!msg.last || !!msg.single);
+      if (!msg.first) for (const el of st.outside) hide(el);   // 모달 속 옆 칸·위쪽에 뜬 단추는 첫 화면에만
+      for (const el of st.floatLow) if (msg.last || msg.single) unkeep(el); else hide(el);   // 아래쪽에 뜬 단추는 마지막 화면에만
+      await raf2();
+    } else if (st.opts.hideFixed && !msg.single) {
+      for (const { el, cs, r } of scanPositioned()) {
+        if (cs.position !== 'fixed') continue;
+        if (st.scroller && el.contains(st.scroller)) continue;   // 앱 전체를 감싼 고정 상자는 그대로
+        const bottomish = r.top + r.height / 2 > innerHeight / 2 && r.height < innerHeight * 0.5;
+        if (msg.first) { if (bottomish) { hide(el); st.hiddenBottom.push(el); } }
+        else if (msg.last) { if (!bottomish) hide(el); }
+        else { hide(el); if (bottomish) st.hiddenBottom.push(el); }
+      }
+      if (msg.last) for (const el of st.hiddenBottom) unkeep(el);
+      if (!msg.first) for (const el of st.outside) hide(el);   // 안쪽 스크롤 앱의 옆 칸은 첫 화면에만
+      await raf2();
+    }
+    return { y: getScroll(), x: Math.round(scrollX) };       // 실제 스크롤 자리(소수 그대로) — 이어 붙일 자리를 장치 px에서 반올림한다
+  }
+
+  function restore() {
+    for (const el of [...st.saved.keys()]) unkeep(el);
+    if (st.styleEl) st.styleEl.remove();
+    st.styleEl = null;
+    if (st.orig) {                                           // 페이지가 부드러운 스크롤을 써도 곧바로 제자리로
+      if (st.scroller && st.orig.inner != null) st.scroller.scrollTo({ top: st.orig.inner, behavior: 'instant' });
+      window.scrollTo({ left: st.orig.x, top: st.orig.y, behavior: 'instant' });
+    }
+    st.scroller = null; st.target = null; st.hiddenBottom = []; st.outside = []; st.orig = null; st.rect = null; st.modal = null; st.corners = []; st.floatLow = [];
+    return { ok: true };
+  }
+
+
+  /* ---------- 개인정보·비밀 키로 보이는 글자의 위치 찾기 (글자 자체는 밖으로 내보내지 않음) ---------- */
+  const PII = [
+    ['secret', /\b(?:sk|pk|rk)[-_](?:ant[-_]|live[-_]|test[-_]|proj[-_])?[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}|\b(?:sbp|sb_secret|sb_publishable|re|xox[bap])_[A-Za-z0-9_-]{16,}|\b[A-Fa-f0-9]{40,}\b/g],
+    ['email', /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g],
+    ['rrn', /(?<!\d)\d{6}\s?-\s?[1-8]\d{6}(?!\d)/g],
+    ['card', /(?<!\d)\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}(?!\d)/g],
+    ['phone', /(?<!\d)(?:\+82[-\s]?)?0?1[016789][-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)|(?<!\d)0(?:2|[3-6]\d)[-.\s]\d{3,4}[-.\s]\d{4}(?!\d)/g],
+    ['ip', /(?<!\d)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d)/g],
+    ['account', /(?<!\d)\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?(?!\d)/g]
+  ];
+  const DATE = /^(?:19|20)\d{2}-\d{1,2}-\d{1,2}$/;
+  const okMatch = (t, m) => t !== 'account' || (!DATE.test(m) && m.replace(/\D/g, '').length >= 9);
+  function scanPII() {
+    const rects = [], sx = scrollX, sy = scrollY;
+    const push = (t, r) => { if (r.width >= 2 && r.height >= 2) rects.push({ t, x: Math.round(r.left + sx), y: Math.round(r.top + sy), w: Math.round(r.width), h: Math.round(r.height) }); };
+    try {
+      if (!document.body) return { rects, sx, sy };
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
+      let n, seen = 0;
+      while ((n = walker.nextNode()) && seen++ < 40000 && rects.length < 800) {
+        const text = n.nodeValue;
+        if (!text || text.length < 7 || !/[\d@]|[A-Za-z0-9_-]{20,}/.test(text)) continue;
+        const pe = n.parentElement;
+        if (!pe || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|OPTION)$/.test(pe.tagName)) continue;
+        const taken = []; let vis = null;
+        for (const [t, re] of PII) {
+          re.lastIndex = 0; let m;
+          while ((m = re.exec(text))) {
+            const a = m.index, b = a + m[0].length;
+            if (!okMatch(t, m[0]) || taken.some(r => a < r[1] && b > r[0])) continue;
+            taken.push([a, b]);
+            if (vis === null) { const cs = getComputedStyle(pe); vis = cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; }
+            if (!vis) break;
+            range.setStart(n, a); range.setEnd(n, b);
+            for (const r of range.getClientRects()) push(t, r);
+          }
+          if (vis === false) break;
+        }
+      }
+      for (const el of document.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea')) {
+        const v = el.value; if (!v || v.length < 7) continue;
+        for (const [t, re] of PII) { re.lastIndex = 0; const m = re.exec(v); if (m && okMatch(t, m[0])) { push(t, el.getBoundingClientRect()); break; } }
+      }
+    } catch (e) { }
+    return { rects, sx, sy };
+  }
+
+  /* ---------- 고르기 공통 ---------- */
+  let picker = null;
+  function hint(text) {
+    const d = document.createElement('div');
+    d.textContent = text;
+    d.style.cssText = `position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;background:#25231f;color:#f4f1ea;font:500 13px/1.45 system-ui,"Malgun Gothic",sans-serif;padding:9px 14px;border-radius:4px;pointer-events:none;box-shadow:0 1px 0 rgba(0,0,0,.25)`;
+    return d;
+  }
+  function endPick() { const p = picker; picker = null; return p ? p.cleanup() || Promise.resolve() : Promise.resolve(); }
+  /* 떠 있는 막대(고정·붙은 끈끈이)가 상자 일부를 덮고 있는가.
+   * 상자를 통째로 품은 높은 층(배경·앱 틀)과, 상자가 통째로 감싼 막대(막대를 찍으려는 것)는 보이는 그대로 둔다 */
+  function obstructed(box) {
+    for (const { el, cs, r } of scanPositioned()) {
+      if (!(cs.position === 'fixed' || stuckNow(el, cs, r)) || !overlaps(r, box)) continue;
+      if (st.target && (el.contains(st.target) || st.target.contains(el))) continue;
+      if ((tallLayer(r) && holds(r, box)) || holds(box, r)) continue;
+      return true;
+    }
+    return false;
+  }
+  async function submit(kind, docRect, forceViewport, el, asSeen) {
+    endPick();
+    await raf2(); await sleep(60);
+    for (let i = 0, prev = '', same = 0; i < 15 && same < 2; i++) {   // 부드러운 스크롤·휠 관성이 멈출 때까지(최대 약 0.5초)
+      await raf2(); const now = scrollX + ',' + scrollY; same = now === prev ? same + 1 : 0; prev = now;
+    }
+    const x = Math.round(docRect.x), y = Math.round(docRect.y), w = Math.round(docRect.w), h = Math.round(docRect.h);
+    let fits = x >= scrollX && y >= scrollY && x + w <= scrollX + innerWidth && y + h <= scrollY + innerHeight;
+    if (fits && !forceViewport && !asSeen && obstructed({ left: x - scrollX, top: y - scrollY, right: x + w - scrollX, bottom: y + h - scrollY })) fits = false;   // 막대가 덮으면 스크롤 길로(막대를 치우고 찍는다). 끌어서 그린 상자는 보이는 그대로
+    const range = { x, y, w, h };                        // 페이지 속 위치(설명 글에 쓴다)
+    const base = { t: 'fs.picked', kind, el, range, sx: scrollX, sy: scrollY, forced: !!forceViewport };
+    if (fits || forceViewport) {
+      const vx = Math.max(0, x - scrollX), vy = Math.max(0, y - scrollY);
+      chrome.runtime.sendMessage({ ...base, viewport: true, vw: innerWidth, region: { x: vx, y: vy, w: Math.min(w, innerWidth - vx), h: Math.min(h, innerHeight - vy) } });
+    } else {
+      const cx = Math.max(x, scrollX), cw = Math.min(x + w, scrollX + innerWidth) - cx;
+      chrome.runtime.sendMessage({ ...base, viewport: false, region: { x: cx, y: Math.max(0, y), w: Math.max(1, cw), h } });
+    }
+  }
+
+
+  /* ---------- 고른 요소를 코드에서 찾을 수 있게 설명하기 ---------- */
+  function cssPath(el) {
+    const out = [];
+    for (let n = el; n && n.nodeType === 1 && n !== document.documentElement && out.length < 6; n = n.parentElement) {
+      if (n.id && /^[A-Za-z][\w-]*$/.test(n.id) && document.querySelectorAll('#' + CSS.escape(n.id)).length === 1) { out.unshift('#' + n.id); break; }
+      let sel = n.tagName.toLowerCase();
+      const cls = [...n.classList].filter(c => /^[A-Za-z_][\w-]*$/.test(c) && c.length < 32).slice(0, 2);
+      if (cls.length) sel += '.' + cls.join('.');
+      const sib = n.parentElement ? [...n.parentElement.children].filter(c => c.tagName === n.tagName) : [];
+      if (sib.length > 1) sel += `:nth-of-type(${sib.indexOf(n) + 1})`;
+      out.unshift(sel);
+    }
+    return out.join(' > ');
+  }
+  function describe(el) {
+    try {
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect(), css = {};
+      const keys = ['display', 'position', 'width', 'height', 'margin', 'padding', 'font-family', 'font-size', 'font-weight', 'line-height', 'color', 'background-color', 'border', 'border-radius', 'box-shadow', 'opacity', 'z-index', 'overflow'];
+      if (/flex|grid/.test(cs.display)) keys.push('flex-direction', 'justify-content', 'align-items', 'gap', 'grid-template-columns');
+      const skip = { opacity: '1', 'z-index': 'auto', overflow: 'visible', 'box-shadow': 'none', 'border-radius': '0px', position: 'static', 'background-color': 'rgba(0, 0, 0, 0)', gap: 'normal', 'grid-template-columns': 'none' };
+      for (const k of keys) { const v = cs.getPropertyValue(k); if (v && skip[k] !== v) css[k] = v.length > 90 ? v.slice(0, 90) + '…' : v; }
+      const attrs = {};
+      for (const a of [...el.attributes].slice(0, 12)) if (a.name !== 'style') attrs[a.name] = a.value.length > 120 ? a.value.slice(0, 120) + '…' : a.value;
+      let html = el.outerHTML.replace(/\s+/g, ' ');
+      if (html.length > 1200) html = html.slice(0, 1200) + ' …';
+      const chain = []; for (let n = el.parentElement; n && n !== document.body && chain.length < 3; n = n.parentElement) chain.push(n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.classList.length ? '.' + [...n.classList].slice(0, 2).join('.') : ''));
+      return { selector: cssPath(el), tag: el.tagName.toLowerCase(), size: `${Math.round(r.width)} × ${Math.round(r.height)}`, text: (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 100), attrs, css, html, parents: chain, children: el.children.length };
+    } catch (e) { return null; }
+  }
+
+  /* ---------- 범위 고르기: 눌러서 시작 → 스크롤 → 눌러서 끝 (끌면 상자) · 자석 안내선 ----------
+   * 안내선은 커서 가까이(SNAP px)에 있는 요소의 위·아래 변에 붙는다. 상세 이미지가 이어진 상품 페이지라면
+   * 이미지 경계에 딱 맞춰 자를 수 있다. 가로는 시작·끝 요소를 함께 담는 칸(상세 이미지 열 등)만 고른다 */
+  const SNAP = 12;
+  const KIND = { img: '이미지', picture: '이미지', figure: '이미지', video: '동영상', canvas: '그림', svg: '그림', iframe: '삽입 화면', table: '표', thead: '표', tbody: '표', tr: '표 줄', ul: '목록', ol: '목록', dl: '목록', li: '항목', p: '문단', h1: '제목', h2: '제목', h3: '제목', h4: '제목', h5: '제목', h6: '제목', section: '구역', article: '글', main: '구역', aside: '옆 칸', header: '머리글', footer: '바닥글', nav: '메뉴', form: '입력 칸', button: '버튼', hr: '구분선' };
+  const MEDIA = /^(img|picture|video|canvas|svg|iframe)$/;
+  const rankOf = el => !el ? 0 : MEDIA.test(el.localName) ? 3 : /^(h[1-6]|table|hr|figure)$/.test(el.localName) ? 2 : 1;
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+
+  function pickRegion() {
+    const de = document.documentElement, body = document.body;
+    const mac = /Mac/i.test(navigator.platform), FREE = mac ? '⌘' : 'Ctrl';
+    const ui = document.createElement('div');
+    ui.id = '__takbon_ui';
+    ui.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483646;cursor:crosshair;overflow:hidden;user-select:none;-webkit-user-select:none;background:rgba(16,24,40,.22)';
+    const part = css => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;pointer-events:none;display:none;box-sizing:border-box;' + css; ui.appendChild(d); return d; };
+    const band = part(`outline:1.5px solid ${ACCENT};box-shadow:0 0 0 200vmax rgba(16,24,40,.42)`);
+    const target = part(`border:1px dashed ${ACCENT};background:rgba(217,83,59,.07)`);
+    const level = part('height:0;left:0;right:0;border-top:1px solid rgba(217,83,59,.4)');   // 페이지 가로 전체에 흐린 수평선
+    const guide = part('height:0');
+    const vguide = part('width:0;top:0;bottom:0');
+    const startLine = part(`height:0;border-top:2px solid ${ACCENT}`);
+    const chip = part(`background:${ACCENT};color:#fff;font:600 11px/1 system-ui,"Malgun Gothic",sans-serif;padding:4px 7px;border-radius:4px;white-space:nowrap`);
+    const tag = part(`background:${NAVY};color:#fff;font:600 11px/1 system-ui,"Malgun Gothic",sans-serif;padding:5px 8px;border-radius:5px;white-space:nowrap`);
+    const tip = hint('');
+    tip.style.borderRadius = '14px'; tip.style.textAlign = 'center'; tip.style.padding = '9px 18px';
+    de.appendChild(ui); de.appendChild(tip);
+
+    let mode = 'start';            // start: 시작점 고르는 중 · end: 끝점 고르는 중 · drag: 끌어서 상자 · busy: 고른 범위의 이미지 불러오는 중
+    let cx = -1, cy = -1, shift = false, free = false, dead = false, skip = false;
+    let startY = 0, startEl = null, startRef = null, down = null, anchor = null, drag = null, raf = 0, ticking = false;
+    let busyRun = null, restoreView = null;
+    let memo = new Map();
+
+    /* 떠 있는 것(고정·위나 아래에 붙어 있는 끈끈이)은 캡처에서 빠지므로 자석 대상에서도 뺀다 */
+    const floating = el => {
+      if (!el || el === de || el === body) return false;
+      if (memo.has(el)) return memo.get(el);
+      let v = floating(el.parentElement);
+      if (!v) { const cs = getComputedStyle(el); v = cs.position === 'fixed' || (cs.position === 'sticky' && stuckNow(el, cs)); }
+      memo.set(el, v);
+      return v;
+    };
+    const stack = (x, y) => (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) ? [] :
+      document.elementsFromPoint(x, y).filter(el => el !== ui && el !== de && el !== body && !floating(el));
+
+    /* 가까운 경계 찾기: axis가 y면 위·아래 변, x면 왼·오른 변.
+     * 거의 같은 거리면 ① 고르는 범위에 들어가는 쪽(prefer: 끝을 아래에 두면 '아래' 변) ② 이미지 > 제목·표 > 나머지 ③ 큰 것 */
+    function snap(x, y, axis, prefer) {
+      const at = axis === 'y' ? y : x, cands = [], seen = new Set();
+      const add = (el, r) => {
+        const edges = axis === 'y' ? [['위', r.top], ['아래', r.bottom]] : [['왼쪽', r.left], ['오른쪽', r.right]];
+        for (const [side, v] of edges) { const d = Math.abs(v - at); if (d <= SNAP) cands.push({ el, side, v, d, rank: rankOf(el), area: r.width * r.height }); }
+      };
+      const pts = axis === 'y' ? [[x, y], [x, y - SNAP], [x, y + SNAP]] : [[x, y], [x - SNAP, y], [x + SNAP, y]];
+      for (const [px, py] of pts) for (const el of stack(px, py)) {
+        if (seen.has(el)) continue; seen.add(el);
+        const r = el.getBoundingClientRect();
+        if (r.width < 24 || (r.height < 6 && el.localName !== 'hr')) continue;
+        add(el, r);
+      }
+      if (axis === 'y') {
+        if (document.images.length <= 2000) for (const img of document.images) {   // pointer-events:none 이라 elementsFromPoint에 잡히지 않는 이미지도 경계로 쓴다(이미지가 아주 많은 페이지는 건너뛴다)
+          if (seen.has(img)) continue;
+          const r = img.getBoundingClientRect();
+          if (r.width < 24 || r.height < 6 || x < r.left || x > r.right || r.bottom < y - SNAP || r.top > y + SNAP) continue;
+          if (floating(img) || !exposed(img)) continue;
+          seen.add(img); add(img, r);
+        }
+        const top = -scrollY, bot = Math.max(de.scrollHeight, body ? body.scrollHeight : 0) - scrollY;   // 페이지 맨 위·맨 아래
+        for (const [side, v] of [['맨 위', top], ['맨 아래', bot]]) { const d = Math.abs(v - at); if (d <= SNAP) cands.push({ el: null, side, v, d, rank: 0, area: 0 }); }
+      }
+      if (!cands.length) return null;
+      const min = Math.min(...cands.map(c => c.d));
+      return cands.filter(c => c.d <= min + 1.5).sort((a, b) => (b.side === prefer) - (a.side === prefer) || b.rank - a.rank || b.area - a.area)[0];
+    }
+    const label = s => !s ? '' : s.el ? t('{what} {side}에 맞춤', { what: t(KIND[s.el.localName] || (MEDIA.test(s.el.localName) ? '이미지' : '상자')), side: t(s.side) }) : t('페이지 {side}에 맞춤', { side: t(s.side) });
+
+    /* 가로 칸: 시작·끝 요소를 함께 담는 가장 가까운 조상 → 띠에 실제로 그려진 내용의 폭으로 좁힌다.
+     * 거의 화면 폭이면 화면 폭 전체(스크롤 막대 제외) */
+    const common = (a, b) => { const s = new Set(); for (let n = a; n; n = n.parentElement) s.add(n); for (let n = b; n; n = n.parentElement) if (s.has(n)) return n; return null; };
+    const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;
+    let bgMemo = new Map(), budget = 0, spanVW = innerWidth;
+    const behind = el => {
+      if (!el) return 'rgb(255, 255, 255)';
+      if (bgMemo.has(el)) return bgMemo.get(el);
+      const b = getComputedStyle(el).backgroundColor, v = CLEAR.test(b) ? behind(el.parentElement) : b;
+      bgMemo.set(el, v); return v;
+    };
+    const solid = el => {                                  // 눈에 보이는 판(배경이 뒤와 다르거나 테두리·그림자)이면 통째로
+      if (/^(img|picture|video|canvas|svg|iframe|input|textarea|select|button|table|hr)$/.test(el.localName)) return true;
+      const cs = getComputedStyle(el);
+      if (cs.backgroundImage !== 'none' || parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0 || cs.boxShadow !== 'none') return true;
+      return !CLEAR.test(cs.backgroundColor) && cs.backgroundColor !== behind(el.parentElement);
+    };
+    /* 띠(y0~y1)에 걸친 자식들의 가로 폭. 크기 0인 감싸개(display:contents·float만 든 상자)는 그 자식을 본다.
+     * 넘쳐 보이는 자식은 넘친 만큼 넓히고, 잘라 내는(overflow) 부모일 때만 부모 폭으로 자른다. 아무것도 없으면 null */
+    function span(el, y0, y1, depth) {
+      const r = el.getBoundingClientRect(), empty = r.width < 1 || r.height < 1;
+      if (--budget < 0) return empty ? null : [r.left, r.right];
+      if (!empty && (depth <= 0 || solid(el))) return [r.left, r.right];
+      let l = Infinity, rr = -Infinity;
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3) { if (!empty && n.nodeValue.trim()) return [r.left, r.right]; continue; }
+        if (n.nodeType !== 1 || n === ui) continue;
+        const q = n.getBoundingClientRect(), qe = q.width < 1 || q.height < 1;
+        if (qe ? !n.firstElementChild : (q.bottom <= y0 || q.top >= y1)) continue;
+        const s = span(n, y0, y1, qe ? depth : depth - 1);
+        if (s && s[1] > 0 && s[0] < spanVW) { l = Math.min(l, Math.max(0, s[0])); rr = Math.max(rr, Math.min(spanVW, s[1])); }   // 화면 밖으로 밀어 둔 글자(left:-9999px)는 빼고
+      }
+      if (l === Infinity) return empty ? null : [r.left, r.right];
+      if (empty || getComputedStyle(el).overflowX === 'visible') return [l, rr];
+      return [Math.max(r.left, l), Math.min(r.right, rr)];
+    }
+    function column(a, b, y0, y1) {
+      const vw = de.clientWidth || innerWidth, full = [0, vw];
+      bgMemo = new Map(); budget = 1500; spanVW = vw;      // 아주 긴 목록에서도 한 번에 읽는 요소 수를 묶어 둔다
+      if (shift) return full;
+      if (a && !a.isConnected) a = null;
+      if (b && !b.isConnected) b = null;
+      let c = a && b ? common(a, b) : a || b;
+      for (; c && c !== de && c !== body; c = c.parentElement) if (c.getBoundingClientRect().width >= 160) break;
+      if (!c || c === de || c === body) return full;
+      const s = span(c, y0, y1, 4);
+      if (!s) return full;
+      const l = Math.max(0, s[0]), r = Math.min(vw, s[1]);
+      if (r - l >= vw * 0.9 || r - l < 40) return full;
+      return [Math.round(l), Math.round(r)];
+    }
+    /* 미리보기용: 시작·끝 요소와 띠(64px 단위)가 그대로면 지난 결과를 쓴다(누를 때는 새로 잰다) */
+    let colKey = null, colVal = null;
+    const columnLive = (a, b, y0, y1) => {
+      const k = [a, b, shift, scrollX, innerWidth, Math.round((y0 + scrollY) / 64), Math.round((y1 + scrollY) / 64)];
+      if (colKey && k.every((v, i) => v === colKey[i])) return colVal;
+      colKey = k; return (colVal = column(a, b, y0, y1));
+    };
+
+    /* 지금 커서 자리의 안내선 (화면 좌표) */
+    const guideNow = () => {
+      const s = free ? null : snap(cx, cy, 'y', mode === 'end' && cy + scrollY >= startDocY() ? '아래' : '위');
+      return { y: s ? s.v : cy, el: s && s.el ? s.el : stack(cx, cy)[0] || null, s };
+    };
+    const pointNow = () => {                                      // 끄는 중이면 움직이는 모서리 쪽 변을 먼저
+      const right = drag ? cx + scrollX >= drag.x : false, below = drag ? cy + scrollY >= drag.y : false;
+      const sx = free ? null : snap(cx, cy, 'x', right ? '오른쪽' : '왼쪽'), sy = free ? null : snap(cx, cy, 'y', below ? '아래' : '위');
+      return { x: (sx ? sx.v : cx) + scrollX, y: (sy ? sy.v : cy) + scrollY, sx, sy };
+    };
+
+    /* ---- 그리기 ---- */
+    const show = (d, on) => { d.style.display = on ? 'block' : 'none'; };
+    const place = (d, x, y, w, h) => { d.style.left = x + 'px'; d.style.top = y + 'px'; if (w != null) d.style.width = Math.max(0, w) + 'px'; if (h != null) d.style.height = Math.max(0, h) + 'px'; };
+    const line = (d, x0, x1, y, snapped) => {
+      d.style.borderTop = snapped ? `2px solid ${ACCENT}` : `1.5px dashed ${ACCENT}`;
+      d.style.boxShadow = snapped ? '0 0 0 1px rgba(255,255,255,.55)' : 'none';
+      place(d, x0, Math.round(y) - (snapped ? 1 : 0), x1 - x0); show(d, true);
+    };
+    const outlineOf = el => {
+      if (!el) return show(target, false);
+      const r = el.getBoundingClientRect();
+      place(target, r.left, r.top, r.width, r.height); show(target, true);
+    };
+    const tagAt = (text, x, y) => {
+      if (!text) return show(tag, false);
+      tag.textContent = text; show(tag, true);
+      const w = tag.offsetWidth;
+      place(tag, Math.max(4, Math.min(x + 14, innerWidth - w - 6)), y < 34 ? y + 8 : y - 28);
+    };
+    function setTip() {
+      const [a, b] = mode === 'drag' ? [t('놓으면 캡처해요'), t('화면 끝에 닿으면 저절로 스크롤돼요 · {k} 자석 끄기 · Esc 취소', { k: FREE })]
+        : mode === 'busy' ? [t('고른 범위의 이미지를 불러오고 있어요'), t('Enter 바로 캡처 · Esc 취소')]
+        : mode === 'end' ? [t('스크롤해서 끝날 곳을 누르세요'), t('Shift 화면 폭 전체 · {k} 자석 끄기 · Enter 여기까지 · Backspace 시작점 다시 · Esc 취소', { k: FREE })]
+        : [t('시작할 곳을 누르세요'), t('끌어서 상자로 골라도 돼요 · {k} 누르는 동안 자석 끄기 · Esc 취소', { k: FREE })];
+      tip.textContent = '';
+      const m = document.createElement('div'); m.textContent = a;
+      const s = document.createElement('div'); s.textContent = b; s.style.cssText = 'font-weight:400;font-size:11.5px;color:rgba(244,241,234,.72);margin-top:2px';
+      tip.append(m, s);
+    }
+    function render() {
+      raf = 0; memo = new Map();
+      if (cy > 0 && cy < 120) { tip.style.top = 'auto'; tip.style.bottom = '16px'; } else { tip.style.bottom = 'auto'; tip.style.top = '16px'; }
+      if (cx < 0 || mode === 'busy') return;
+      if (mode === 'drag') {
+        if (!drag) return;
+        const p = pointNow();
+        const x = Math.min(drag.x, p.x) - scrollX, y = Math.min(drag.y, p.y) - scrollY, w = Math.abs(p.x - drag.x), h = Math.abs(p.y - drag.y);
+        ui.style.background = 'transparent';
+        place(band, x, y, w, h); show(band, true);
+        show(level, false); show(startLine, false); show(chip, false);
+        if (p.sy) line(guide, 0, innerWidth, p.sy.v, true); else show(guide, false);
+        if (p.sx) { vguide.style.borderLeft = `2px solid ${ACCENT}`; place(vguide, Math.round(p.sx.v) - 1, 0); show(vguide, true); } else show(vguide, false);
+        outlineOf(p.sy && p.sy.el || p.sx && p.sx.el || null);
+        tagAt(`${fmt(w)} × ${fmt(h)}`, cx, cy);
+        return;
+      }
+      show(vguide, false);
+      const g = guideNow();
+      place(level, 0, Math.round(g.y)); show(level, true);
+      outlineOf(g.s && g.s.el);
+      const note = g.s ? label(g.s) : free ? t('자석 꺼짐') : '';
+      if (mode === 'start') {
+        ui.style.background = 'rgba(16,24,40,.22)';
+        show(band, false); show(startLine, false); show(chip, false);
+        const [x0, x1] = columnLive(g.el, g.el, g.y - 1, g.y + 1);
+        line(guide, x0, x1, g.y, !!g.s);
+        tagAt(note, cx, g.y);
+        return;
+      }
+      const sy = startDocY() - scrollY, top = Math.min(sy, g.y), bot = Math.max(sy, g.y);
+      const [x0, x1] = columnLive(startEl, g.el, top, bot);
+      ui.style.background = 'transparent';
+      place(band, x0, top, x1 - x0, bot - top); show(band, true);
+      line(guide, x0, x1, g.y, !!g.s);
+      place(startLine, x0, Math.round(sy) - 1, x1 - x0); show(startLine, sy > -4 && sy < innerHeight + 4);
+      chip.textContent = sy < 0 ? t('▲ 시작점 {n}px 위', { n: fmt(-sy) }) : sy > innerHeight ? t('▼ 시작점 {n}px 아래', { n: fmt(sy - innerHeight) }) : t('시작점');
+      show(chip, true);
+      place(chip, Math.max(4, x0), Math.max(6, Math.min(sy - 24, innerHeight - 30)));
+      tagAt(`${fmt(x1 - x0)} × ${fmt(bot - top)}${note ? ' · ' + note : ''}`, cx, g.y);
+    }
+    const schedule = () => { if (!raf && !dead) raf = requestAnimationFrame(render); };
+
+    /* ---- 시작·끝 자리: 요소에 묶어 둔다 ----
+     * 늦게 뜨는 이미지 때문에 앞쪽 내용이 늘거나 줄어도 같은 경계를 가리키게. 끈끈이(지금 붙지 않았어도 곧 붙을 수 있다)와
+     * 그 자식은 스크롤하면 화면을 따라 움직이므로 끈끈이 바깥 조상에 묶는다. 묶은 요소가 나중에 고정·끈끈이로 바뀌면 누른 때의 높이를 쓴다 */
+    const pinned = el => { for (let n = el; n && n !== de && n !== body; n = n.parentElement) { const p = getComputedStyle(n).position; if (p === 'fixed' || p === 'sticky') return true; } return false; };
+    const stableOf = el => {
+      let s = el;
+      for (let n = el; n && n !== de && n !== body; n = n.parentElement) { const p = getComputedStyle(n).position; if (p === 'fixed' || p === 'sticky') s = n.parentElement; }
+      return s && s !== de && s !== body ? s : null;
+    };
+    function refOf(g) {
+      if (g.s && !g.s.el) return g.s.side === '맨 위' ? { el: null } : null;     // 맨 아래는 누른 때의 높이(끝없이 늘어나는 페이지를 따라가지 않게)
+      const el0 = g.s ? g.s.el : g.el, el = el0 && stableOf(el0);
+      if (!el) return null;
+      const p = el.parentElement && el.parentElement !== body && el.parentElement !== de ? el.parentElement : null;
+      return { el, edge: el === el0 && g.s ? g.s.side : '', off: g.y - el.getBoundingClientRect().top, p, poff: p ? g.y - p.getBoundingClientRect().top : 0 };
+    }
+    function refY(r, fallback) {
+      if (r && !r.el) return 0;
+      if (r && r.el.isConnected && !pinned(r.el)) {
+        const q = r.el.getBoundingClientRect();
+        if (q.width || q.height) return (r.edge === '위' ? q.top : r.edge === '아래' ? q.bottom : q.top + r.off) + scrollY;
+      }
+      if (r && r.p && r.p.isConnected && !pinned(r.p)) return r.p.getBoundingClientRect().top + r.poff + scrollY;   // 요소가 나중에 고정으로 바뀌면 부모 기준으로
+      return fallback;
+    }
+    const startDocY = () => refY(startRef, startY);
+
+    /* ---- 고른 범위에서 아직 받지 않은 이미지 ----
+     * 가로 칸과 겹치고 잘려 가려지지 않은 것만(접힌 「더보기」에 가려진 이미지나 넘긴 슬라이드는 받아지지 않는다).
+     * JS로 늦게 불러오는 이미지는 data-src 같은 속성에 진짜 주소를 두고 자리표시 그림(또는 빈 src)을 쓴다 */
+    const lazyAttr = img => { for (const a of img.attributes) if (a.name.startsWith('data-') && /src|lazy|original|url/i.test(a.name) && /\.(jpe?g|png|gif|webp|avif)|^https?:|^\/\//i.test(a.value) && a.value !== img.getAttribute('src')) return true; return false; };
+    function pendingIn(y0, y1, x0, x1) {
+      const box = { left: x0, right: x1, top: y0 - scrollY, bottom: y1 - scrollY }, out = [];
+      for (const img of document.images) {
+        if (stuck.has(img) || !img.getClientRects().length) continue;
+        if (img.complete && !(lazyAttr(img) && (!img.getAttribute('src') || img.naturalWidth <= 4))) continue;
+        if (exposed(img, box)) out.push(img);
+      }
+      return out;
+    }
+    /* 범위를 한 번 훑어 내려가며 이미지를 받아 둔다. 이미지가 커지며 끝점이 밀려나도 끝점 요소를 따라간다.
+     * 이미지가 계속 받아지는 동안은 기다리고, 4초 동안 하나도 끝나지 않으면 그 이미지는 두고 넘어간다(모두 합쳐 20초까지).
+     * 다 훑은 뒤에는 처음에 덜 받아져 있던 것이 받아지는 동안 조금 더 기다린다(8초까지, 4초 동안 진전 없으면 그만) */
+    async function loadThrough(range, pend) {
+      const x = scrollX, t0 = Date.now(), BUDGET = 20000, alive = () => !dead && !skip;
+      let y = Math.min(...range());
+      for (let i = 0; i < 400 && alive() && Date.now() - t0 < BUDGET; i++) {
+        window.scrollTo({ left: x, top: Math.max(0, y), behavior: 'instant' });
+        await sleep(120); await raf2();
+        await settleImages(Math.max(0, BUDGET - (Date.now() - t0)), { alive, stall: 4000 });
+        if (!alive()) return;
+        const bot = Math.max(...range());
+        if (scrollY + innerHeight >= bot - 1 || scrollY + innerHeight >= de.scrollHeight - 1) break;
+        y = scrollY + Math.round(innerHeight * 0.85);
+      }
+      const t1 = Date.now(), left = () => pend.filter(img => img.isConnected && !img.complete && !stuck.has(img)).length;
+      for (let least = left(), moved = t1; alive() && least && Date.now() - t1 < 8000 && Date.now() - moved < 4000;) {
+        await sleep(120);
+        const n = left(); if (n < least) { least = n; moved = Date.now(); }
+      }
+    }
+
+    /* ---- 동작 ---- */
+    const stop = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    const mods = e => { shift = e.shiftKey; free = e.ctrlKey || e.metaKey; };
+    function setStart() {
+      if (cx < 0) return;
+      memo = new Map();
+      const g = guideNow();
+      startY = g.y + scrollY; startEl = g.el; startRef = refOf(g); mode = 'end';
+      setTip(); schedule();
+    }
+    function resetStart() { mode = 'start'; startEl = null; startRef = null; drag = null; down = null; anchor = null; ticking = false; setTip(); schedule(); }
+    async function finishRange() {
+      if (cx < 0 || mode !== 'end') return;
+      memo = new Map();
+      const g = guideNow(), endRef = refOf(g), endY = g.y + scrollY, endVY = g.y, endEl = g.el;
+      const range = () => [startDocY(), refY(endRef, endY)];
+      let [a, b] = range();
+      if (Math.abs(b - a) < 4) return;                               // 같은 곳을 또 누르면 무시
+      let [x0, x1] = column(startEl, endEl, Math.min(a, b) - scrollY, Math.max(a, b) - scrollY);
+      const pend = pendingIn(Math.min(a, b), Math.max(a, b), x0, x1);
+      if (pend.length) {
+        mode = 'busy'; skip = false; ui.style.background = 'transparent';
+        for (const d of ui.children) show(d, false);
+        setTip();
+        restoreView = () => window.scrollTo({ left: scrollX, top: Math.max(0, refY(endRef, endY) - endVY), behavior: 'instant' });   // 끝점을 누른 그 화면 자리
+        busyRun = loadThrough(range, pend);
+        await busyRun; busyRun = null;
+        if (dead) return;                                            // 다른 캡처가 시작돼 걷혔으면 스크롤을 건드리지 않는다
+        restoreView(); restoreView = null; await raf2();
+        if (dead) return;
+        [a, b] = range();
+        if (Math.abs(b - a) < 4) { mode = 'end'; setTip(); schedule(); return; }
+        memo = new Map();
+        [x0, x1] = column(startEl, endEl, Math.min(a, b) - scrollY, Math.max(a, b) - scrollY);
+      }
+      const y0 = Math.round(Math.min(a, b)), y1 = Math.round(Math.max(a, b));
+      submit('region', { x: x0 + scrollX, y: y0, w: x1 - x0, h: y1 - y0 }, false);
+    }
+    function finishDrag() {
+      memo = new Map();
+      if (!drag) { resetStart(); return; }
+      const p = pointNow();
+      const x0 = Math.round(Math.min(drag.x, p.x)), y0 = Math.round(Math.min(drag.y, p.y)), x1 = Math.round(Math.max(drag.x, p.x)), y1 = Math.round(Math.max(drag.y, p.y));
+      ticking = false;
+      if (x1 - x0 < 6 || y1 - y0 < 6) { resetStart(); return; }
+      submit('region', { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, false, undefined, true);
+    }
+    const tick = () => {                                              // 끄는 동안 화면 끝에 닿으면 저절로 스크롤
+      if (!ticking || mode !== 'drag' || dead) { ticking = false; return; }
+      const dy = cy > innerHeight - 36 ? 18 : cy < 36 ? -18 : 0;
+      if (dy) { window.scrollBy(0, dy); schedule(); }
+      requestAnimationFrame(tick);
+    };
+    const onDown = e => {
+      if (e.target !== ui) return;
+      if (e.button === 1) return;                                     // 가운데 단추(자동 스크롤)는 그대로
+      stop(e);
+      if (e.button !== 0 || mode === 'busy') return;
+      mods(e); cx = e.clientX; cy = e.clientY;
+      memo = new Map();
+      down = { x: cx, y: cy };
+      anchor = mode === 'start' ? pointNow() : null;
+    };
+    const onMove = e => {
+      cx = e.clientX; cy = e.clientY; mods(e);
+      if (down && anchor && mode === 'start' && Math.hypot(cx - down.x, cy - down.y) > 5) {
+        mode = 'drag'; drag = anchor; setTip();
+        if (!ticking) { ticking = true; requestAnimationFrame(tick); }
+      }
+      schedule();
+    };
+    const onUp = e => {
+      if (e.button !== 0 || !down) return;
+      stop(e); mods(e); cx = e.clientX; cy = e.clientY; down = null;
+      if (mode === 'drag') finishDrag();
+      else if (mode === 'start') setStart();
+      else if (mode === 'end') finishRange();
+    };
+    const cancel = () => {
+      const back = mode === 'busy' ? restoreView : null;            // 이미지 불러오다 그만두면 끝점을 누른 화면으로 되돌린다
+      restoreView = null;
+      endPick();
+      if (back) back();
+      chrome.runtime.sendMessage({ t: 'fs.pickCancel' });
+    };
+    const onMenu = e => { if (e.target !== ui) return; stop(e); if (mode === 'start') cancel(); else if (mode !== 'busy') resetStart(); };
+    const onKey = e => {
+      if (e.key === 'Escape') { stop(e); cancel(); }
+      else if (mode === 'busy') { if (e.key === 'Enter') { stop(e); skip = true; } else if (/^(Backspace|Delete| |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key)) stop(e); }
+      else if (e.key === 'Enter') { stop(e); if (mode === 'start') setStart(); else if (mode === 'end') finishRange(); }
+      else if ((e.key === 'Backspace' || e.key === 'Delete') && mode === 'end') { stop(e); resetStart(); }
+      else if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Meta') { mods(e); schedule(); }
+    };
+    const onKeyUp = e => { if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Meta') { mods(e); schedule(); } };
+    const onBlur = () => { shift = false; free = false; if (mode === 'drag') resetStart(); else { down = null; anchor = null; schedule(); } };
+    const onWheel = e => {                                            // Shift·Ctrl을 누른 채 굴려도 옆으로 밀리거나 확대되지 않고 아래위로만
+      if (mode === 'busy') { e.preventDefault(); return; }
+      if (!(e.shiftKey || e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+      window.scrollBy(0, (e.deltaY || e.deltaX) * k);
+    };
+    const block = e => { if (e.target === ui) stop(e); };
+    setTip();
+    ui.addEventListener('mousedown', onDown);
+    ui.addEventListener('click', block);
+    ui.addEventListener('dblclick', block);
+    ui.addEventListener('contextmenu', onMenu);
+    ui.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('mousemove', onMove, true);
+    window.addEventListener('mouseup', onUp, true);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('blur', onBlur);
+    picker = {
+      cleanup() {                                                     // 이미지를 불러오던 중이면 그 작업이 멈출 때 끝나는 약속을 돌려준다
+        dead = true; ticking = false; if (raf) cancelAnimationFrame(raf);
+        ui.remove(); tip.remove();
+        window.removeEventListener('mousemove', onMove, true); window.removeEventListener('mouseup', onUp, true);
+        window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKeyUp, true);
+        window.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule); window.removeEventListener('blur', onBlur);
+        return busyRun ? busyRun.catch(() => {}) : Promise.resolve();
+      }
+    };
+  }
+
+  /* ---------- 요소 고르기 (↑ 부모, ↓ 자식) ---------- */
+  function pickElement() {
+    const de = document.documentElement;
+    const box = document.createElement('div');
+    box.id = '__takbon_ui';
+    box.style.cssText = `position:fixed;z-index:2147483646;pointer-events:none;border:2px solid ${ACCENT};background:rgba(217,83,59,.14);box-sizing:border-box;display:none`;
+    const tag = document.createElement('div');
+    tag.style.cssText = `position:absolute;left:-2px;top:-24px;background:${NAVY};color:#fff;font:600 11px system-ui;padding:3px 7px;border-radius:4px;white-space:nowrap`;
+    box.appendChild(tag);
+    const tip = hint(t('캡처할 요소를 누르세요 · ↑ 넓게 · ↓ 좁게 · Esc 취소'));
+    de.appendChild(box); de.appendChild(tip);
+
+    let cur = null, trail = [];
+    const paint = () => {
+      if (!cur) { box.style.display = 'none'; return; }
+      const r = cur.getBoundingClientRect();
+      box.style.display = 'block';
+      box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
+      tag.style.top = r.top < 26 ? '2px' : '-24px';
+      tag.textContent = `${cur.tagName.toLowerCase()}${cur.id ? '#' + cur.id : ''}  ${Math.round(r.width)} × ${Math.round(r.height)}`;
+    };
+    const move = e => { const el = document.elementFromPoint(e.clientX, e.clientY); if (el && el !== cur && el !== de) { cur = el; trail = []; paint(); } };
+    const block = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    const choose = e => {
+      block(e);
+      if (!cur) return;
+      const el = cur, r = el.getBoundingClientRect();
+      let fixed = false;
+      for (let n = el; n && n !== de; n = n.parentElement) if (getComputedStyle(n).position === 'fixed') { fixed = true; break; }
+      st.target = el;
+      submit('element', { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }, fixed, describe(el));
+    };
+    const key = e => {
+      if (e.key === 'Escape') { block(e); endPick(); chrome.runtime.sendMessage({ t: 'fs.pickCancel' }); }
+      else if (e.key === 'ArrowUp' && cur && cur.parentElement && cur.parentElement !== de) { block(e); trail.push(cur); cur = cur.parentElement; paint(); }
+      else if (e.key === 'ArrowDown' && trail.length) { block(e); cur = trail.pop(); paint(); }
+      else if (e.key === 'Enter' && cur) choose(e);
+    };
+    const scroll = () => paint();
+    window.addEventListener('mousemove', move, true);
+    window.addEventListener('mousedown', block, true);
+    window.addEventListener('mouseup', block, true);
+    window.addEventListener('click', choose, true);
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('scroll', scroll, true);
+    picker = { cleanup() { box.remove(); tip.remove(); window.removeEventListener('mousemove', move, true); window.removeEventListener('mousedown', block, true); window.removeEventListener('mouseup', block, true); window.removeEventListener('click', choose, true); window.removeEventListener('keydown', key, true); window.removeEventListener('scroll', scroll, true); } };
+  }
+
+  chrome.runtime.onMessage.addListener((msg, _s, reply) => {
+    switch (msg.t) {
+      case 'fs.prepare': prepare(msg).then(reply); return true;
+      case 'fs.step': step(msg).then(reply); return true;
+      case 'fs.restore': reply(restore()); break;
+      case 'fs.scan': reply(scanPII()); break;
+      case 'fs.ctx': reply({ vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, docW: document.documentElement.scrollWidth, docH: document.documentElement.scrollHeight }); break;
+      case 'fs.pick':
+        Promise.resolve().then(endPick).catch(() => {})
+          .then(() => { st.target = null; (msg.kind === 'element' ? pickElement : pickRegion)(); })
+          .catch(() => {}).finally(() => reply({ ok: true }));
+        return true;
+      case 'fs.unpick': Promise.resolve().then(endPick).catch(() => {}).finally(() => reply({ ok: true })); return true;   // 고르던 중에 다른 캡처를 시작하면 고르기 화면을 걷고, 이미지 불러오기가 멈춘 뒤 답한다
+      case 'fs.where': reply({ sx: scrollX, sy: scrollY, vw: innerWidth, vh: innerHeight }); break;
+      case 'fs.links': {                               // PDF에서 누를 수 있게: 보이는 링크의 문서 좌표
+        const out = [];
+        for (const a of document.querySelectorAll('a[href]')) {
+          let href = ''; try { href = new URL(a.getAttribute('href'), location.href).href; } catch { continue; }
+          if (!/^(https?|mailto):/i.test(href)) continue;
+          for (const r of a.getClientRects()) {
+            if (r.width < 2 || r.height < 2) continue;
+            const cs = getComputedStyle(a); if (cs.visibility === 'hidden') break;
+            out.push({ href, x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
+            if (out.length >= 3000) break;
+          }
+          if (out.length >= 3000) break;
+        }
+        reply({ sx: scrollX, sy: scrollY, links: out }); break;
+      }
+    }
+  });
+})();

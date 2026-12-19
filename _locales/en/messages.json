@@ -1,0 +1,29 @@
+{
+  "name": {
+    "message": "takbon — Full Page & Range Screenshot"
+  },
+  "short": {
+    "message": "takbon"
+  },
+  "desc": {
+    "message": "Capture a full page, a scrolling range or one element. Mark up, blur, save as PNG, JPG or PDF. Nothing leaves your computer."
+  },
+  "action": {
+    "message": "takbon — capture this page"
+  },
+  "cmdFull": {
+    "message": "Capture full page"
+  },
+  "cmdVisible": {
+    "message": "Capture visible area"
+  },
+  "cmdRegion": {
+    "message": "Capture a range"
+  },
+  "cmdElement": {
+    "message": "Capture an element"
+  },
+  "cmdCopy": {
+    "message": "Capture full page and copy"
+  }
+}

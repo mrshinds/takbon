@@ -1,0 +1,113 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>탁본</title><link rel="stylesheet" href="ui.css"><link rel="icon" href="icons/32.png"></head>
+<body class="editor">
+<header class="top">
+  <div class="brand"><i class="mark"></i><span data-t>탁본</span></div>
+  <div class="doc"><b id="docTitle" data-t>불러오는 중…</b><span id="docSub"></span></div>
+  <div class="pick sm" id="parts" hidden></div>
+  <div class="hgroup">
+    <button id="undo" data-t-tip="되돌리기 · Ctrl+Z" data-t-label="되돌리기"></button>
+    <button id="redo" data-t-tip="다시 하기 · Ctrl+Shift+Z" data-t-label="다시 하기"></button>
+  </div>
+  <div class="hgroup">
+    <button id="zout" data-t-tip="축소" data-t-label="축소"></button>
+    <button class="zoomv" id="zoomv" data-t-tip="폭에 맞추기" data-t>맞춤</button>
+    <button id="zin" data-t-tip="확대" data-t-label="확대"></button>
+    <button id="z100" data-t-tip="실제 크기">100%</button>
+  </div>
+  <nav class="hlinks"><a href="history.html" target="_blank" data-t>도록</a><a href="options.html" target="_blank" data-t>설정</a></nav>
+</header>
+
+<nav class="rail" data-t-label="편집 도구">
+  <div id="tools"></div>
+  <div class="sep"></div>
+  <div id="swatches"></div>
+  <label class="custom" data-t-tip="다른 색"><input type="color" id="color" data-t-label="다른 색"></label>
+  <div class="sep"></div>
+  <div id="sizes"></div>
+</nav>
+
+<main id="stage"><div id="wrap"><canvas id="base"></canvas><textarea id="textInput" rows="1" spellcheck="false" data-t-label="그림에 넣을 글자"></textarea></div></main>
+<canvas id="ov"></canvas>
+<div id="cropbar" hidden><span id="cropSize"></span><button class="btn primary sm" id="cropOk" data-t>자르기 · Enter</button><button class="btn sm" id="cropNo" data-t>취소 · Esc</button></div>
+
+<aside id="side">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="file" id="tabBtnFile" data-t>저장 · 복사</button>
+    <button role="tab" data-tab="ai" id="tabBtnAi" data-t>AI에 보내기</button>
+  </div>
+  <div id="alerts"></div>
+
+  <section class="panel" id="tab-file" role="tabpanel">
+    <div class="field"><label data-t>형식</label><div class="pick" id="fmt"><button data-v="png">PNG</button><button data-v="jpeg">JPG</button><button data-v="pdf">PDF</button></div></div>
+    <div class="field" id="pdfBox"><label data-t>PDF 쪽</label><div class="pick" id="pdfMode"><button data-v="a4" data-t>A4 여러 쪽</button><button data-v="long" data-t>길게 한 쪽</button></div>
+      <label class="check"><input type="checkbox" id="smart"><span data-t>글자 사이에서 쪽 나누기</span></label>
+      <label class="check"><input type="checkbox" id="links"><span data-t>링크 누를 수 있게</span></label></div>
+    <div class="field"><label data-t>크기</label><div class="pick" id="scale"><button data-v="1" data-t>원본</button><button data-v="0.75">75%</button><button data-v="0.5">50%</button></div></div>
+    <label class="check"><input type="checkbox" id="stamp"><span data-t>낙관 찍기 — 아래에 주소 · 캡처 시각</span></label>
+    <div class="field"><label for="fname" data-t>파일 이름</label><input type="text" id="fname" style="width:100%" spellcheck="false"></div>
+    <div class="stack">
+      <button class="btn primary big" id="save" data-t>저장</button>
+      <button class="btn" id="copyFull" data-t>클립보드에 복사</button>
+    </div>
+    <p class="hint" id="copyHint"></p>
+    <div class="row2" id="savedRow" hidden><button class="btn sm" id="reveal" data-t>폴더에서 보기</button><button class="btn sm" id="pathCopy" data-t>파일 경로 복사</button></div>
+  </section>
+
+  <section class="panel" id="tab-ai" role="tabpanel" hidden>
+    <div class="plan"><b id="planTitle" data-t>보낼 조각을 만드는 중…</b><span id="planSub"></span></div>
+    <div class="tiles" id="tiles"></div>
+    <label class="check"><input type="checkbox" id="sendContext"><span data-t>화면 정보를 글로 함께 보내기</span></label>
+
+    <div id="sendIdle" class="stack">
+      <div class="stack" id="integBox" hidden>
+        <div class="where"><span id="whereLabel" data-t>보낼 곳</span>
+          <div class="pick sm" id="where" role="group" aria-labelledby="whereLabel"><button data-v="web" data-t>Claude 탭</button><button data-v="app" data-t>Claude 앱</button></div>
+        </div>
+        <div class="target" id="targetBox" hidden><span data-t>넣을 채팅</span><select id="targetSel" data-t-label="넣을 Claude 채팅"></select></div>
+        <button class="btn primary big" id="sendApp" hidden data-t>Claude 앱으로 보내기</button>
+        <button class="btn primary big" id="sendTab" hidden><span data-t>Claude 탭에 넣기</span><small id="sendTabSub"></small></button>
+      </div>
+      <button class="btn" id="sendClip" data-t>한 장씩 복사</button>
+      <button class="btn" id="sendFolder" data-t>폴더로 내보내기</button>
+      <p class="hint" id="sendHint"></p>
+      <p class="hint" id="aiHow" data-t>ChatGPT · Claude · Gemini 같은 AI 채팅은 긴 그림을 줄여서 봐요. 조각으로 나눠 붙이면 글자까지 읽어요.</p>
+    </div>
+
+    <div class="stepper" id="stepper" hidden>
+      <div class="stephead"><b id="stepTitle"></b><button class="link" id="stepClose" data-t>닫기</button></div>
+      <div class="chips" id="chips"></div>
+      <p class="how" id="stepHow"></p>
+      <div class="stack"><button class="btn primary" id="stepNext"></button><button class="btn" id="stepText" hidden data-t>설명 글 복사</button></div>
+    </div>
+
+    <div class="done app" id="appDone" hidden>
+      <b id="appTitle"></b>
+      <p id="appHow"></p>
+      <div class="setup" id="appSetup" hidden>
+        <p data-t>처음 한 번은 Claude 앱에 탁본 확장을 설치해야 해요. 받은 파일을 Claude 앱 설정 › 확장 프로그램 화면에 끌어 놓으세요.</p>
+        <div class="row2"><button class="btn sm" id="appGet" data-t>앱 확장 받기</button><button class="btn sm" id="appInstalled" data-t>설치했어요</button></div>
+      </div>
+      <div class="row2"><button class="btn sm" id="appPath" data-t>폴더 경로 복사</button><button class="btn sm" id="appClose" data-t>닫기</button></div>
+    </div>
+    <div class="done" id="folderDone" hidden>
+      <b id="folderTitle"></b>
+      <p id="folderHow" data-t>열린 폴더에서 <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd> 한 뒤 AI 채팅 입력창에 <kbd>Ctrl</kbd>+<kbd>V</kbd> 하면 한 번에 들어가요. 코딩 도구에는 폴더 경로를 붙여 넣으세요.</p>
+      <div class="row2"><button class="btn sm" id="folderPath" data-t>폴더 경로 복사</button><button class="btn sm" id="folderOpen" data-t>폴더 다시 열기</button></div>
+    </div>
+    <div class="done ask" id="folderAsk" hidden>
+      <b data-t>크롬이 파일마다 저장 위치를 물어요</b>
+      <p data-t>조각마다 창이 뜨지 않게 멈췄어요. 크롬 설정에서 「다운로드 전에 각 파일의 저장 위치 확인」을 끄면 한 번에 내보낼 수 있어요.</p>
+      <div class="row2"><button class="btn sm" id="askSettings" data-t>다운로드 설정 열기</button><button class="btn sm" id="askClose" data-t>닫기</button></div>
+    </div>
+  </section>
+
+  <details class="info" id="infoBox">
+    <summary data-t>캡처 정보</summary>
+    <div class="meta" id="meta"></div>
+    <div class="row2"><button class="btn sm" id="ctxCopy" data-t>화면 정보 복사</button><button class="btn sm" id="elCopy" hidden data-t>요소 정보 복사</button></div>
+  </details>
+</aside>
+<div id="tip" role="tooltip"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="editor.js"></script>
+</body></html>
