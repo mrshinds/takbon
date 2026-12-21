@@ -27,7 +27,7 @@
 
 ## 설치
 
-- 크롬 웹 스토어: 등록을 마치면 주소를 추가하겠습니다.
+- 크롬 웹 스토어(권장): [탁본 설치 페이지](https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb)에서 「Chrome에 추가」를 누릅니다.
 - 직접 설치: 이 저장소를 내려받은 뒤 `chrome://extensions`에서 개발자 모드를 켜고 「압축해제된 확장 프로그램을 로드합니다」로 이 폴더를 선택합니다.
 
 ## 선택 기능 (설정 › 연동)
@@ -83,7 +83,7 @@ takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or 
 
 **Privacy** — See [PRIVACY.md](PRIVACY.md). No analytics, no servers, no accounts.
 
-**Install** — From the Chrome Web Store (link after review), or load this folder unpacked from `chrome://extensions` with Developer mode on.
+**Install** — From the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb), or load this folder unpacked from `chrome://extensions` with Developer mode on.
 
 **License** — MIT.
 
