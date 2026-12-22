@@ -179,7 +179,7 @@ with sync_playwright() as p:
             ed.evaluate("document.activeElement.blur()"); act(); ed.wait_for_timeout(700)
             check(f'H1 편집기 {name}: 멈춤', asks(ed) == want and len(downloads()) == len(n0) and clip(ed) is None, asks(ed))
         ed.screenshot(path=f'{OUT}/편집기_AI_멈춤.png')
-        ed.click('#heldGo'); new = fresh(n0); isimg = lambda f: open(f, 'rb').read(4)[:2] in (b'\x89P', b'\xff\xd8'); pngs = [x for x in new if isimg(x['f'])]
+        ed.click('#heldGo'); ed.wait_for_selector('#folderDone:not([hidden])', timeout=20000); new = fresh(n0); isimg = lambda f: open(f, 'rb').read(4)[:2] in (b'\x89P', b'\xff\xd8'); pngs = [x for x in new if isimg(x['f'])]
         ed.wait_for_timeout(800); check('H2 폴더: 조각마다 가려짐', len(pngs) >= 1 and all(ink_path(x['f'])[0] == 0 for x in pngs), len(pngs))
         md = [open(x['f'], encoding='utf-8').read() for x in new if not isimg(x['f'])]; md = next((m for m in md if '탁본' in m), ''); check('H10 설명 글에 개인정보 없음', md and 'kim.test' not in md, md[:80])
         ed.screenshot(path=f'{OUT}/편집기_가린뒤.png')
@@ -192,7 +192,7 @@ with sync_playwright() as p:
     if run('en'):
         setting(lang='en', autoRedact=False, format='png'); tgt = ctx.new_page(); tgt.emulate_media(color_scheme='dark'); tgt.goto(f'{SITE}/pii.html'); tgt.wait_for_timeout(600); shot('', 'visible', 'copy', same=tgt); tgt.screenshot(path=f'{OUT}/en_카드.png'); tgt.keyboard.press('Escape'); tgt.close()
         han = lambda pg, sel: [x for x in pg.evaluate("s => [...document.querySelectorAll(s)].map(e => e.innerText).join('\\n').split('\\n')", sel) if re.search('[가-힣]', x)]
-        tgt, ed = shot('pii.html', 'full'); ed.click('#save'); ed.wait_for_timeout(500); check('H12 영어 편집기(멈춤)에 한글 없음', not han(ed, '#alerts'), han(ed, '#alerts')); ed.screenshot(path=f'{OUT}/en_멈춤.png'); ed.click('#heldGo'); ed.wait_for_timeout(1200); check('H12 가린 뒤 안내도 영어', 'No personal data left' in ed.inner_text('#alerts'), ed.inner_text('#alerts')); ed.close(); tgt.close(); setting(lang='ko')
+        tgt, ed = shot('pii.html', 'full'); ed.click('#tabBtnFile'); ed.click('#save'); ed.wait_for_timeout(500); check('H12 영어 편집기(멈춤)에 한글 없음', not han(ed, '#alerts'), han(ed, '#alerts')); ed.screenshot(path=f'{OUT}/en_멈춤.png'); ed.click('#heldGo'); ed.wait_for_timeout(1200); check('H12 가린 뒤 안내도 영어', 'No personal data left' in ed.inner_text('#alerts'), ed.inner_text('#alerts')); ed.close(); tgt.close(); setting(lang='ko')
     # ---------- 찾지 못한 경우 ----------
     if run('fail'):
         ctl.evaluate("""async () => { const m = await import('./db.js'); const c = new OffscreenCanvas(300, 200); c.getContext('2d').fillRect(0, 0, 300, 200); const b = await c.convertToBlob();

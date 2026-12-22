@@ -1,0 +1,11 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>연우 문방 — 주문 관리</title>
+<!-- 스토어 그림용 화면. 가게 · 주문 · 번호 모두 지어낸 것이다 -->
+<style>body{margin:0;font:15px/1.6 "Noto Sans CJK KR",sans-serif;color:#222;background:#fff}
+header{border-bottom:1px solid #ddd;padding:14px 32px;display:flex;gap:26px;align-items:center}header b{font-size:19px}header span{color:#666}
+main{padding:22px 32px 60px}h1{font-size:21px;margin:0 0 4px}.sub{color:#666;margin:0 0 18px}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600;color:#555;background:#f7f6f3}td,th{border-bottom:1px solid #e2dfd8;padding:11px 12px;white-space:nowrap}td.r{text-align:right}</style></head><body>
+<header><b>연우 문방</b><span>상품</span><span style="color:#222;font-weight:600">주문</span><span>정산</span></header>
+<main><h1>주문 관리</h1><p class="sub">오늘 들어온 주문 <span id="n"></span>건</p><table><thead><tr><th>주문</th><th>상품</th><th>연락처</th><th>이메일</th><th>환불 계좌</th><th>금액</th></tr></thead><tbody id="b"></tbody></table></main>
+<script>const G=[['송연먹 · 열두 해 숙성',38000],['세필 붓 · 족제비털',24000],['순지 한지 20장',18000],['단계연 벼루',92000],['문진 · 놋쇠',31000],['화선지 두루마리',27000]],M=['garam','sol.lee','haneul','byeori','noeul','daon','maru','iseul'];
+const R=Array.from({length:26},(_,i)=>{const g=G[i*5%6];return[1042-i,g[0],`010-${2000+(i*737)%7000}-${1000+(i*3571)%9000}`,`${M[i%8]}${i*7%90+10}@example.com`,i%3?'':`110-${200+i*17}-${100000+i*31337}`,g[1]]});
+n.textContent=R.length;b.innerHTML=R.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]||'—'}</td><td class="r">${r[5].toLocaleString()}원</td></tr>`).join('')</script></body></html>

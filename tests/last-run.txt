@@ -1,32 +1,5 @@
-통과 A1 단축키 네 개가 잡혀 있음 — {'_execute_action': '', 'capture-copy': '', 'capture-element': 'Alt+Shift+E', 'capture-full': 'Alt+Shift+F', 'capture-region': 'Alt+Shift+D', 'capture-visible': 'Alt+Shift+V'}
-통과 A2 첫 실행 안내가 열림 — ['chrome-extension://nkndcalbhakpakplecifgahllbaoihmi/welcome.html']
-통과 A3 설치해도 다운로드 없음
-통과 A4 claude.ai 권한 없음 — ['<all_urls>']
-통과 A5 연동 기본 꺼짐
-통과 A5 popup에 개인용 말이 안 보임
-통과 A5 options에 개인용 말이 안 보임 — ['Claude 앱', '수신함', '수신함']
-통과 A5 welcome에 개인용 말이 안 보임
-통과 B1 전체 페이지 높이 = 페이지 높이 — 10838 vs 10838 · 10.3초
-통과 C1 오른쪽 첫 탭 = 저장·복사 — file
-통과 C3 개인정보 찾음 — 개인정보로 보이는 글자 2곳 / 모두 가리기 / 이메일 1 / 전화번호 1 /  / 그림에 점선으로 표시했어요. 모자이크로 가리기
-통과 D2 연동 단추 숨김
-통과 B1 따라다니는 머리글 한 번 — [0]
-PDF경로 '/tmp/playwright-artifacts-7RJK1u/ca7e550a-236f-48bf-8a93-af8e0d494e3e' True
-통과 D1 조각 계획 — 7장으로 나눠 보내요
-통과 D2 AI 탭에 서비스 이름은 안내 한 줄뿐 — 7장으로 나눠 보내요 / 통째로 붙이면 AI에게는 글자가 뭉개져 보여요. 글자가 없는 줄에서 나눴어요. / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 화면 정보를 글로 함께 보내기 / 한 장씩 복사 / 폴더로 내보내기 /  / 점선으로 표시한 2곳을 아직
-통과 C2 PDF에 링크 — 4개 · [b'https://example.com/a', b'https://example.org/b?x=1', b'mailto:hi@example.com', b'119.13 766.5 146.23 776.76']
-통과 B2 모달만 끝까지 — 568×2499
-통과 B3 보이는 화면 1초 안 — 0.3초(편집기 뜨기까지)
-통과 B4 범위 캡처 — 868×1440 · 3.3초
-통과 B5 바로 복사 → 클립보드 PNG, 편집기 안 염 — image/png 147283 · 편집기 False
-통과 F1 영어 popup에 한글 없음
-통과 F1 영어 options에 한글 없음
-통과 F1 영어 history에 한글 없음
-통과 F1 영어 welcome에 한글 없음
-통과 F1 영어 편집기에 한글 없음
-통과 F1 영어 AI 탭에 한글 없음
-통과 E3 2.x → 3.0 연동 유지 — 3.0.0 · integ=True inbox=True after=ai where=app
-통과 E3 claude.ai 권한이 이어짐 — True
-통과 E3 업데이트 때 안내 탭 안 열림
-
-29/29 통과
+탁본 3.1.0 · 2026-12-22 · Chrome for Testing 158 · 스토어 묶음(dist/takbon-3.1.0.zip)을 풀어서 실행
+pii_rules.mjs   2633/2633
+privacy.py      62/62 (배율 1.0) · 자리 · 복사 29/29 (배율 1.5)
+upgrade.py      12/12 (3.0.0 → 3.1.0, 열어 둔 탭 포함)
+acceptance.py   29/29 (2.4.1 → 3.1.0 포함)
