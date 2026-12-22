@@ -174,6 +174,7 @@ with sync_playwright() as p:
         tgt, ed = shot('pii.html', 'full'); n0 = downloads()
         ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
         ed.evaluate("navigator.clipboard.writeText('비움')")
+        check('J8 알림에 모자이크로 가리는 길이 없음', '모자이크' not in ed.evaluate("document.querySelector('#alerts').innerText") and ed.query_selector('[data-tool=mosaic], [title*=모자이크]') is not None)
         for name, act, want in [('저장 단추', lambda: ed.click('#save'), '가리고 저장 / 그대로 저장'), ('Ctrl+S', lambda: ed.keyboard.press('Control+s'), '가리고 저장 / 그대로 저장'), ('클립보드에 복사', lambda: ed.click('#copyFull'), '가리고 복사 / 그대로 복사'),
                                 ('AI 탭 한 장씩', lambda: (ed.click('#tabBtnAi'), ed.wait_for_timeout(1500), ed.click('#sendClip')), '가리고 한 장씩 복사 / 그대로 복사'), ('폴더로 내보내기', lambda: ed.click('#sendFolder'), '가리고 내보내기 / 그대로 내보내기')]:
             ed.evaluate("document.activeElement.blur()"); act(); ed.wait_for_timeout(700)

@@ -370,8 +370,7 @@ function renderAlerts() {
       chips.appendChild(c);
     }
     const sub = document.createElement('p'); sub.className = 'alert-sub';
-    const mz = document.createElement('button'); mz.className = 'link'; mz.textContent = T('모자이크로 가리기'); mz.onclick = () => applyPII('mosaic');
-    sub.append(T('그림에 붉은 선으로 표시했어요.') + ' ', mz);
+    sub.textContent = T('그림에 붉은 선으로 표시했어요.');
     a.append(head, chips);
     if (held) a.append(...askRow()); else a.append(sub);
     if (held) a.classList.add('held');
