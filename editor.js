@@ -1,7 +1,9 @@
 import { get, put, OUTBOX } from './db.js';
-import { getSettings, setSettings, countPII } from './settings.js';
+import { getSettings, setSettings, countPII, tally, asked } from './settings.js';
+import { keepCovered } from './keep.js';
+import { STORE } from './links.js';
 import { buildPdf } from './pdf.js';
-import { PROFILES, LABEL_H, plan, cuts, findBreak, drawLabel, contextText, elementText, maskText, inUrl, fmtNum, when } from './claude.js';
+import { PROFILES, LABEL_H, plan, cuts, findBreak, drawLabel, contextText, elementText, bareEl, maskText, inUrl, fmtNum, when } from './claude.js';
 import { attachTo, claudeTabs, chatListInPage } from './attach.js';
 import { ownDownload, inboxNow, CAP_SPLIT, CAP_OLD, DL_SPLIT } from './inbox.js';
 import { t as T, loadLang, applyDom } from './i18n.js';
@@ -54,6 +56,9 @@ const exp = { format: 'png', pdfMode: 'a4', scale: 1, stamp: false, smart: true,
 /* ---------- 상태 ---------- */
 const part = () => parts[cur];
 const state = () => part().states[part().idx];
+/* 상태 하나 = { bitmap, objects: 그린 것, pii: 아직 가리지 않은 개인정보, open: 확인하지 못한 자리, cov: 가린 자리(자른 뒤에도 남는다), off: 잘려 나간 만큼 } */
+const next = patch => pushState({ ...state(), ...patch });
+const hides = o => o.type === 'redact' || o.type === 'mosaic';
 function pushState(s) { const p = part(); p.states.length = p.idx + 1; p.states.push(s); p.idx++; syncHist(); changed(); }
 function syncHist() { $('#undo').disabled = !parts.length || part().idx === 0; $('#redo').disabled = !parts.length || part().idx >= part().states.length - 1; }
 /** done = 저장 · 복사를 마친 알림: 작은 낙관을 찍는다 */
@@ -145,7 +150,8 @@ function drawOverlay() {
   if (!parts.length) return;
   const pii = piiPending(), cutsHere = showCuts() ? tileSet.tiles.map((t, i) => ({ t, i })).filter(({ t, i }) => i > 0 && t.part === cur) : [];
   if (ink && (ink.s !== state() || performance.now() - ink.t0 > ink.ms)) ink = null;       // 그사이 되돌리거나 고쳤으면 움직임을 버린다
-  if (!draft && !pendingCrop && !pii.length && !cutsHere.length && !ink) return;
+  const open = state().open;
+  if (!draft && !pendingCrop && !pii.length && !open.length && !cutsHere.length && !ink) return;
   const br = base.getBoundingClientRect(), or = ov.getBoundingClientRect(), d = devicePixelRatio || 1, z = br.width / base.width;
   octx.setTransform(z * d, 0, 0, z * d, (br.left - or.left) * d, (br.top - or.top) * d);
   if (cutsHere.length && !pendingCrop) {                 // Claude에 보낼 때 나뉘는 자리
@@ -159,6 +165,18 @@ function drawOverlay() {
       const tw = octx.measureText(label).width + 14 / z, th = 20 / z;
       octx.fillStyle = '#b8402c'; roundRect(octx, 8 / z, t.y0 - th / 2, tw, th, 2 / z); octx.fill();
       octx.fillStyle = '#fff'; octx.textBaseline = 'middle'; octx.fillText(label, 8 / z + 7 / z, t.y0 + 0.5 / z);
+    }
+    octx.restore();
+  }
+  if (open.length && !pendingCrop) {                     // 확인하지 못한 자리: 점선과 꼬리표
+    octx.save();
+    const fs = 11.5 / z, label = T('확인 못 함'); octx.font = `600 ${fs}px ${FONT}`; octx.textBaseline = 'middle';
+    const tw = octx.measureText(label).width + 14 / z, th = 20 / z;
+    for (const r of open) {
+      octx.strokeStyle = '#a87a1e'; octx.lineWidth = 2 / z; octx.setLineDash([6 / z, 4 / z]); octx.strokeRect(r.x, r.y, r.w, r.h); octx.setLineDash([]);
+      if (r.c) continue;
+      const x = Math.max(0, r.x + r.w - tw), y = r.y >= th ? r.y - th : r.y;   // 꼬리표는 상자 위에. 자리가 없으면 상자 속에
+      octx.fillStyle = '#7a4f05'; octx.fillRect(x, y, tw, th); octx.fillStyle = '#fff'; octx.fillText(label, x + 7 / z, y + th / 2 + 0.5 / z);
     }
     octx.restore();
   }
@@ -236,7 +254,7 @@ function toImg(e) {
   const r = base.getBoundingClientRect();
   return { x: Math.max(0, Math.min(base.width, (e.clientX - r.left) * base.width / r.width)), y: Math.max(0, Math.min(base.height, (e.clientY - r.top) * base.height / r.height)) };
 }
-function commit(o) { const s = state(); pushState({ bitmap: s.bitmap, objects: [...s.objects, o], pii: s.pii, off: s.off }); drawObj(bctx, o); drawOverlay(); }
+function commit(o) { const s = state(); next({ objects: [...s.objects, o], ...(hides(o) ? { cov: [...s.cov, norm(o)] } : {}) }); drawObj(bctx, o); drawOverlay(); }
 const CURSORS = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', move: 'move', new: 'crosshair' };
 function hitCrop(p) {
   const c = pendingCrop; if (!c) return 'new';
@@ -323,9 +341,9 @@ async function applyCrop() {
   if (r.x === 0 && r.y === 0 && r.w === base.width && r.h === base.height) { toast(T('모서리나 변의 손잡이를 끌어서 남길 범위를 정해 주세요')); return; }
   const w = Math.min(r.w, base.width - r.x), h = Math.min(r.h, base.height - r.y);
   const bitmap = await createImageBitmap(base, r.x, r.y, w, h);
-  const pii = (s.pii || []).map(q => { const x0 = Math.max(q.x, r.x), y0 = Math.max(q.y, r.y), x1 = Math.min(q.x + q.w, r.x + w), y1 = Math.min(q.y + q.h, r.y + h); return x1 - x0 > 2 && y1 - y0 > 2 ? { t: q.t, ...(q.c ? { c: 1 } : {}), x: x0 - r.x, y: y0 - r.y, w: x1 - x0, h: y1 - y0 } : null; }).filter(Boolean);
+  const keep = list => list.map(q => { const x0 = Math.max(q.x, r.x), y0 = Math.max(q.y, r.y), x1 = Math.min(q.x + q.w, r.x + w), y1 = Math.min(q.y + q.h, r.y + h); return x1 - x0 > 2 && y1 - y0 > 2 ? { ...q, x: x0 - r.x, y: y0 - r.y, w: x1 - x0, h: y1 - y0 } : null; }).filter(Boolean);
   const o = s.off || { x: 0, y: 0 };
-  pushState({ bitmap, objects: [], pii, off: { x: o.x + r.x, y: o.y + r.y } });   // 처음 그림에서 얼마나 잘려 나갔는지(PDF 링크 자리에 쓴다)
+  next({ bitmap, objects: [], pii: keep(s.pii), open: keep(s.open), cov: keep(s.cov), off: { x: o.x + r.x, y: o.y + r.y } });   // 처음 그림에서 얼마나 잘려 나갔는지(PDF 링크 자리에 쓴다)
   setTool('pan'); renderBase(); stage.scrollTop = 0;
   toast(T('잘랐어요. 되돌리려면 Ctrl+Z'));
 }
@@ -349,7 +367,8 @@ function renderAlerts() {
     n.textContent = T(rec.modal ? '모달 속이 길어서 화면 {n}장 분량까지만 캡처했어요. 설정 › 고급에서 늘릴 수 있어요.' : '페이지가 길어서 화면 {n}장 분량까지만 캡처했어요. 설정 › 고급에서 늘릴 수 있어요.', { n: settings.maxScreens });
     box.appendChild(n);
   }
-  const all = parts.length ? state().pii || [] : [];
+  if (after) box.append(afterBox());
+  const all = parts.length ? state().pii : [];
   if (all.length) {
     const counts = {}; for (const ty of new Set(all.map(r => r.t))) counts[ty] = countPII(all.filter(r => r.t === ty));
     const a = document.createElement('div'); a.className = 'alert';
@@ -372,7 +391,7 @@ function renderAlerts() {
     const sub = document.createElement('p'); sub.className = 'alert-sub';
     sub.textContent = T('그림에 붉은 선으로 표시했어요.');
     a.append(head, chips);
-    if (held) a.append(...askRow()); else a.append(sub);
+    if (held) a.append(...askRow()); else a.append(sub, tell('wrong', 'missed'));
     if (held) a.classList.add('held');
     box.appendChild(a);
   } else if (held) {                                 // 찾지 못해서(확인 실패) 멈췄다
@@ -381,12 +400,100 @@ function renderAlerts() {
     a.append(b, ...askRow());
     box.appendChild(a);
   } else if (rec.scan === 'fail') quiet(T('이 화면에서는 개인정보를 확인하지 못했어요. 내보내기 전에 직접 살펴봐 주세요.'), true);
-  else if (settings.detectPII && !allPending() && (rec.scan === 'ok' || rec.scan === 'part')) quiet(T((rec.pii || []).length ? '개인정보로 보이는 글자가 남아 있지 않아요. 이미지 속 글자는 직접 확인해 주세요.' : '개인정보로 보이는 글자를 찾지 못했어요. 이미지 속 글자는 직접 확인해 주세요.'));
+  else if (!after && settings.detectPII && !allPending() && (rec.scan === 'ok' || rec.scan === 'part')) {
+    quiet(T((rec.pii || []).length || rec.covered ? '개인정보로 보이는 글자가 남아 있지 않아요.' : '개인정보로 보이는 글자를 찾지 못했어요.') + (rec.open ? '' : ' ' + T('이미지 속 글자는 직접 확인해 주세요.')));   // 예전 판의 캡처는 이미지가 있었는지 모른다
+    const p = tell('missed'); p.classList.add('bare'); box.append(p);
+  }
   if (rec.scan === 'part') quiet(T('글자가 아주 많은 페이지라 일부만 확인했어요. 내보내기 전에 직접 살펴봐 주세요.'), true);
+  const open = parts.length ? state().open : [];
+  if (open.length) box.append(openBox(open));
   function quiet(m, warn) { const n = document.createElement('p'); n.className = warn ? 'note' : 'quiet'; n.textContent = m; box.appendChild(n); }
   if (keep) { const el = box.querySelector(`[data-t="${keep}"]`) || document.getElementById(keep); if (el) el.focus(); }
   renderSendButtons();
 }
+/** 의견 쓰기로 가는 말: wrong = 잘못 찾았어요 · missed = 놓쳤어요 */
+function tell(...whats) {
+  const p = document.createElement('p'); p.className = 'tell';
+  for (const w of whats) { const b = document.createElement('button'); b.className = 'link'; b.id = 'tell-' + w; b.textContent = w === 'wrong' ? T('잘못 찾았어요') : T('놓쳤어요'); b.onclick = () => feedback(w); p.append(b); }
+  return p;
+}
+const feedback = what => { quietReturn(); chrome.tabs.create({ url: chrome.runtime.getURL('feedback.html' + (what ? '?what=' + what : '')) }); };
+/** 탁본이 글자를 읽을 수 없는 자리. 알리기만 하고 내보내기를 멈추지는 않는다 */
+function openBox(open) {
+  const n = k => open.filter(q => q.k === k && !q.c).length || (open.some(q => q.k === k) ? 1 : 0), f = n('frame'), i = n('image');
+  const a = document.createElement('div'); a.className = 'unread';
+  const head = document.createElement('div'); head.className = 'alert-head';
+  const b = document.createElement('b'); b.textContent = T('확인하지 못한 곳 {n}곳', { n: f + i });
+  const go = document.createElement('button'); go.className = 'btn sm'; go.id = 'openHide'; go.textContent = T('이곳도 가리기'); go.onclick = hideOpen;
+  const p = document.createElement('p'); p.className = 'alert-sub';
+  p.append([f && T('삽입 화면 {n}', { n: f }), i && T('큰 이미지 {n}', { n: i })].filter(Boolean).join(' · '), document.createElement('br'), T('탁본이 글자를 읽을 수 없는 자리예요. 점선으로 표시한 곳은 직접 살펴봐 주세요.'));
+  head.append(b, go); a.append(head, p); return a;
+}
+function hideOpen() {
+  const was = cur; let n = 0;
+  for (const i of [...parts.keys()].filter(i => i !== was).concat(was)) {
+    if (i !== cur) selectPart(i);
+    const s = state(), list = s.open; if (!list.length) continue;
+    const old = i === was && !still() && !document.hidden ? peel(list) : null;
+    next({ objects: [...s.objects, ...list.map(boxOf)], open: [], cov: [...s.cov, ...list] });
+    renderBase(); if (old) inkStart(old.map(q => q.r), old);
+    n += list.filter(q => !q.c).length;
+  }
+  if (n) toast(T('{n}곳을 가렸어요. 되돌리려면 Ctrl+Z', { n }));
+}
+/* ---------- 내보낸 뒤 ----------
+ * 가려서 내보냈으면 도록에 원본이 남아 있다고 알리고, 그 자리에서 지울 수 있게 한다(설정에서 켰으면 저절로 지운다) */
+let after = null;                                 // { how, n, gone }
+const AFTER = { save: '{n}곳을 가리고 저장했어요', copy: '{n}곳을 가리고 복사했어요', send: '{n}곳을 가리고 보냈어요', folder: '{n}곳을 가리고 내보냈어요' };
+function afterBox() {
+  const a = document.createElement('div'); a.className = 'after'; a.id = 'after';
+  const b = document.createElement('b'); b.textContent = T(AFTER[after.how], { n: after.n });
+  a.append(b, after.gone ? T('도록에는 가린 그림만 남아 있어요.') : T('도록에는 가리기 전 원본이 남아 있어요. 지우면 되살릴 수 없어요.'));
+  if (!after.gone) {
+    const row = document.createElement('div'); row.className = 'row2';
+    const go = document.createElement('button'); go.className = 'btn sm'; go.id = 'dropOriginal'; go.textContent = T('원본 지우기');
+    go.onclick = () => busy(go, T('지우는 중…'), async () => { const now = after; await dropOriginal(); if (now) now.gone = true; after = now; renderAlerts(); });
+    row.append(go); a.append(row);
+  }
+  return a;
+}
+async function exported(how, list = parts) {
+  const n = list.reduce((m, p) => m + countPII(p.states[p.idx].cov), 0);
+  after = n ? { how, n } : null;
+  if (n && settings.dropOriginal) { const now = after; try { await dropOriginal(); now.gone = true; } catch { } }
+  renderAlerts();
+  if (await tally() && !document.hidden && !(after && !after.gone) && !allPending()) { await asked(); $('#rate').hidden = false; }
+}
+/** 도록의 원본을 지금 보이는 그림으로 바꾼다. 편집기의 되돌리기에도 원본을 남기지 않는다 */
+async function dropOriginal() {
+  if (textAt) commitText();
+  const cs = parts.map((_, i) => sourceCanvas(i)), pad = 2 * k, pii = [], open = [], links = [];
+  let top = 0;
+  parts.forEach((p, i) => {
+    const s = p.states[p.idx], c = cs[i];
+    for (const q of s.pii) pii.push({ ...q, x: (q.x + pad) / k, y: (q.y + pad + top) / k, w: (q.w - 2 * pad) / k, h: (q.h - 2 * pad) / k });
+    for (const q of s.open) open.push({ ...q, x: q.x / k, y: (q.y + top) / k, w: q.w / k, h: q.h / k });
+    for (const l of rec.links || []) {
+      const x = l.x * k - s.off.x, y = l.y * k - p.top - s.off.y, w = l.w * k, h = l.h * k;
+      if (x + w < 1 || y + h < 1 || x > c.width - 1 || y > c.height - 1 || s.cov.some(q => q.x < x + w - 1 && q.x + q.w > x + 1 && q.y < y + h - 1 && q.y + q.h > y + 1)) continue;
+      links.push({ ...l, x: x / k, y: (y + top) / k });
+    }
+    top += c.height;
+  });
+  const off = parts.map(p => p.states[p.idx].off), cut = parts.length === 1 && off[0], g = rec.range;
+  const range = g && cut ? { ...g, x: g.x + off[0].x / k, y: g.y + off[0].y / k, w: cs[0].width / k, h: cs[0].height / k } : off.some(o => o.x || o.y) ? null : g;
+  const bitmaps = []; for (const c of cs) bitmaps.push(await createImageBitmap(c));
+  rec = await keepCovered(rec, cs, { pii, open, links, range });
+  top = 0;
+  parts.forEach((p, i) => {
+    const s = p.states[p.idx];
+    p.states = [{ bitmap: bitmaps[i], objects: [], pii: s.pii, open: s.open, cov: [], off: { x: 0, y: 0 } }]; p.idx = 0; p.top = top; top += bitmaps[i].height;
+  });
+  ink = null; renderBase();
+}
+$('#rateGo').onclick = () => { $('#rate').hidden = true; quietReturn(); chrome.tabs.create({ url: STORE + '/reviews' }); };
+$('#rateTell').onclick = () => { $('#rate').hidden = true; feedback(); };
+$('#rateClose').onclick = () => { $('#rate').hidden = true; };
 /* ---------- 내보내기 전 확인 ----------
  * 저장 · 복사 · 보내기는 모두 이 문을 지난다. 가리지 않은 개인정보가 있으면 일을 멈추고 묻는다.
  * 「그대로」를 고르면 같은 그림 · 같은 쪽(내 컴퓨터에 저장 · 복사 / AI에 보내기)에서는 다시 묻지 않는다 */
@@ -399,7 +506,7 @@ function gate(job) {
   const blind = !n && job.auto && rec.scan === 'fail' && settings.detectPII && !blindOk;    // 찾지 못한 그림은 저절로 내보내지 않는다(직접 누른 것은 알림만)
   if (!n && !blind) return true;
   if (n && passed.has(mark(job.zone, job.scope))) return true;
-  held = { ...job, blind };
+  held = { ...job, blind }; after = null;
   if (!piiPending().length && n) selectPart(parts.findIndex(p => (p.states[p.idx].pii || []).some(r => !piiOff.has(r.t))));   // 나눠 담은 다른 부분에 있으면 그 부분을 보인다
   renderAlerts(); drawOverlay();
   comeBack().then(() => { const b = $('#heldGo') || $('#heldRaw'); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest' }); } });
@@ -451,11 +558,11 @@ async function autoSend() {                        // 캡처한 다음 = AI로
   switchTab('ai');
   await copyTile(0, 6);
 }
+const boxOf = r => ({ type: 'redact', color: '#000000', size: 6, x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h });
 function applyPII(kind, quiet, move = !quiet) {
   const s = state(), list = piiPending(); if (!list.length) return 0;
   const old = move && kind === 'redact' && !still() && !document.hidden ? peel(list) : null;
-  const objs = list.map(r => ({ type: kind, color: '#000000', size: 6, x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }));
-  pushState({ bitmap: s.bitmap, objects: [...s.objects, ...objs], pii: (s.pii || []).filter(r => piiOff.has(r.t)), off: s.off });
+  next({ objects: [...s.objects, ...list.map(r => ({ ...boxOf(r), type: kind }))], pii: s.pii.filter(r => piiOff.has(r.t)), cov: [...s.cov, ...list] });
   renderBase();
   if (old) inkStart(old.map(q => q.r), old);
   const n = countPII(list);
@@ -614,7 +721,7 @@ function compose(i, { scale, stamp }) {
 function linksOf(i, c) {
   if (!exp.links || !rec.links || !rec.links.length) return [];
   const p = parts[i], st = p.states[p.idx], o = st.off || { x: 0, y: 0 }, s = exp.scale;
-  const out = [], hid = st.objects.filter(q => q.type === 'redact' || q.type === 'mosaic').map(norm);
+  const out = [], hid = st.cov;
   for (const l of rec.links) {
     if (settings.detectPII && inUrl(l.href)) continue;          // 주소에 개인정보가 든 링크는 남기지 않는다(글자를 가려도 누르면 드러난다)
     const x = (l.x * k - o.x) * s, y = (l.y * k - p.top - o.y) * s, w = l.w * k * s, h = l.h * k * s;
@@ -713,12 +820,18 @@ async function save(auto) {
       }
     }
     const last = lastIds[lastIds.length - 1];
-    if (await asking(last)) { quietReturn(); $('#savedRow').hidden = false; return; }   // 저장 위치를 고르는 창이 떠 있다
+    if (await asking(last)) { quietReturn(); $('#savedRow').hidden = false; finishLater([...lastIds]); return; }   // 저장 위치를 고르는 창이 떠 있다
     const d = await waitDone(last, 6000);
     if (d && d.state === 'interrupted') { toast(T('저장하지 못했어요') + ' — ' + dlerr(d.error), 6000); return; }
+    finishLater([...lastIds]);
     $('#savedRow').hidden = false;
     toast(lastIds.length > 1 ? T('파일 {n}개로 저장했어요', { n: lastIds.length }) : T('저장했어요'), 2600, true);
   });
+}
+/** 파일이 모두 저장된 것을 보고 마무리한다. 그사이 그림을 고쳤으면 하지 않는다 */
+async function finishLater(ids) {
+  const ver = tileVer, all = await Promise.all(ids.map(id => waitDone(id, 600000)));
+  if (ver === tileVer && all.every(d => d && d.state === 'complete')) await exported('save');
 }
 async function copyFull() {
   if (textAt) commitText();
@@ -726,7 +839,8 @@ async function copyFull() {
   await busy($('#copyFull'), T('복사하는 중…'), async () => {
     const { c } = compose(cur, { scale: 1, stamp: exp.stamp });
     try { await clipWrite(await toBlob(c, 'image/png')); lastClip = 'full'; toast(T('{w}×{h} 그림을 복사했어요', { w: c.width, h: c.height }) + (parts.length > 1 ? ` (${cur + 1}/${parts.length})` : ''), 2600, true); }
-    catch { toast(T('복사하지 못했어요. 그림이 너무 크면 자르거나 크기를 줄여 보세요'), 5000); }
+    catch { toast(T('복사하지 못했어요. 그림이 너무 크면 자르거나 크기를 줄여 보세요'), 5000); return; }
+    await exported('copy', [part()]);
   });
 }
 $('#save').onclick = () => save(); $('#copyFull').onclick = copyFull;
@@ -757,7 +871,7 @@ const claudeVisible = () => !$('#tab-ai').hidden;
 const showCuts = () => claudeVisible() && tileSet && tileSet.tiles.length > 1;
 function changed() {                              // 그림이 바뀌면 조각을 다시 만든다
   if (tileSet && tileSet.urls) tileSet.urls.forEach(u => URL.revokeObjectURL(u));
-  tileVer++; tileSet = null; step = -1;
+  tileVer++; tileSet = null; step = -1; after = null; $('#rate').hidden = true;
   renderClaude(); renderStepper();
   clearTimeout(tileTimer); tileTimer = setTimeout(() => buildTiles().catch(() => {}), 450);
 }
@@ -938,14 +1052,17 @@ async function sendTab() {
     toast(r && r.error ? T('Claude 탭에 넣지 못했어요. 탭을 새로 고친 뒤 다시 해 보세요') : T('Claude 탭에서 입력창을 찾지 못했어요. 채팅 화면인지 확인하거나 한 장씩 복사해 주세요'), 5500);
     return false;
   }
+  await exported('send');
   return true;
 }
 /* 2) 클립보드로 한 장씩 */
 async function copyTile(i, tries = 1) {
   if (!gate({ ...JOBS.tile, run: () => copyTile(i) })) return false;
   const ts = await ensureTiles(); if (!ts) return false;
-  try { await clipWrite(ts.tiles[i].blob, tries); lastClip = 'tile'; step = i; renderStepper(); if (ts.tiles.length === 1 && !$('#sendContext').checked) toast(T('{w}×{h} 그림을 복사했어요. 채팅 입력창에 붙여 넣으세요', { w: ts.tiles[i].w, h: ts.tiles[i].h }), 3200); return true; }
+  try { await clipWrite(ts.tiles[i].blob, tries); lastClip = 'tile'; step = i; renderStepper(); if (ts.tiles.length === 1 && !$('#sendContext').checked) toast(T('{w}×{h} 그림을 복사했어요. 채팅 입력창에 붙여 넣으세요', { w: ts.tiles[i].w, h: ts.tiles[i].h }), 3200); }
   catch { toast(T('복사하지 못했어요. 이 창을 한 번 누른 뒤 다시 해 보세요'), 4000); return false; }
+  if (i === ts.tiles.length - 1) await exported('copy');   // 마지막 장까지 옮겼을 때
+  return true;
 }
 function clipNext() {                             // Ctrl+C: 다음 장(마지막 뒤에는 설명 글)
   if (held) return;
@@ -1042,6 +1159,7 @@ async function sendFolder() {
     if (r.complete) $('#folderHow').innerHTML = FOLDER_HOW;
     else $('#folderHow').textContent = T('저장이 끝나면 「폴더 다시 열기」를 누르세요. 열린 폴더에서 Ctrl+A, Ctrl+C 한 뒤 채팅 입력창에 Ctrl+V 하면 한 번에 들어가요.');
     $('#folderDone').hidden = false; reveal($('#folderDone'));
+    if (r.complete) await exported('folder');
   });
 }
 const reveal = el => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -1056,6 +1174,7 @@ async function sendApp() {
     $('#appHow').textContent = T(r.complete ? '방금 캡처를 탁본 폴더에 넣어 뒀어요. Claude 앱 채팅에서 「탁본 봐」라고 하면 Claude가 가져가요.' : '다운로드가 끝나면 Claude 앱에서 「탁본 봐」라고 하세요. 다운로드 목록(Ctrl+J)에서 확인할 수 있어요.') + (root ? ' ' + T('저장한 곳: {p}', { p: root }) : '');
     $('#appDone').hidden = false; reveal($('#appDone'));
     if (r.complete) toast(T('Claude 앱 채팅에서 「탁본 봐」라고 하세요'), 4000);
+    if (r.complete) await exported('send');
     return true;
   });
 }
@@ -1092,7 +1211,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { switc
 
 /* ---------- 캡처 정보 ---------- */
 $('#ctxCopy').onclick = () => clipText(contextText(rec, tileSet ? tileSet.tiles : null, { el: false, mask: settings.detectPII }), T('화면 정보를 복사했어요'));
-$('#elCopy').onclick = () => clipText(contextText(rec, null, { el: false, mask: settings.detectPII }) + '\n\n' + elementText(rec.el, true, settings.detectPII), T('요소 정보를 복사했어요'));
+$('#elCopy').onclick = () => clipText(contextText(rec, null, { el: false, mask: settings.detectPII }) + '\n\n' + elementText(bareEl(rec, settings.detectPII), true, settings.detectPII), T('요소 정보를 복사했어요'));
 
 /* ---------- 시작 ---------- */
 function selectPart(i) {
@@ -1122,7 +1241,8 @@ async function init() {
     const bitmap = await createImageBitmap(blob), padPx = 2 * k;
     const pii = (rec.pii || []).map(r => ({ t: r.t, ...(r.c ? { c: 1 } : {}), x: r.x * k - padPx, y: r.y * k - padPx - offY, w: r.w * k + 2 * padPx, h: r.h * k + 2 * padPx }))
       .filter(r => r.y + r.h > 0 && r.y < bitmap.height && r.x + r.w > 0 && r.x < bitmap.width);
-    parts.push({ states: [{ bitmap, objects: [], pii, off: { x: 0, y: 0 } }], idx: 0, top: offY });
+    const open = (rec.open || []).map(r => { const y = r.y * k - offY, y0 = Math.max(0, y), y1 = Math.min(bitmap.height, y + r.h * k), x0 = Math.max(0, r.x * k), x1 = Math.min(bitmap.width, (r.x + r.w) * k); return y1 - y0 > 2 && x1 - x0 > 2 ? { k: r.k, ...(y < -1 && offY ? { c: 1 } : {}), x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; }).filter(Boolean);
+    parts.push({ states: [{ bitmap, objects: [], pii, open, cov: [], off: { x: 0, y: 0 } }], idx: 0, top: offY });
     offY += bitmap.height;
   }
   try { await Promise.race([document.fonts.load(`600 12px ${FONT}`), sleep(800)]); } catch { }

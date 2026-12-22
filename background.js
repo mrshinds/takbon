@@ -1,6 +1,7 @@
 import { sealSvg } from './seal.js';
 import { put, prune, get, OUTBOX } from './db.js';
-import { getSettings, countPII } from './settings.js';
+import { thumbOf, keepCovered } from './keep.js';
+import { getSettings, countPII, tally } from './settings.js';
 import { attachTo } from './attach.js';
 import { t, loadLang, lang } from './i18n.js';
 import { isInbox, rootNow, setRoot, rootFrom, intend, intentOf, dropIntent, DL_SPLIT } from './inbox.js';
@@ -34,6 +35,7 @@ async function ensureMigrated() {
   await chrome.storage.local.set({ v3: 1 });
 }
 ensureMigrated();
+chrome.runtime.onStartup.addListener(async () => { const st = await getSettings(); if (st.keepDays) await prune(st.historyLimit, st.keepDays); });   // 보관 기간이 지난 캡처는 크롬을 켤 때도 지운다
 async function migrate2() {
   const s = await chrome.storage.sync.get(null), { dlRoot } = await chrome.storage.local.get('dlRoot').catch(() => ({}));
   const patch = {};
@@ -218,19 +220,35 @@ async function gateDo(tab, { id, choice }) {
   c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
   const n = choice === 'hide' ? countPII(rec.pii) : 0;
   if (n) cover(c, rec.pii, rec.scale || 1);
-  const why = await copyInTab(tab, c, n ? t('{n}곳을 가리고 복사했어요', { n }) : t('클립보드에 복사했어요'));
+  const why = await copyDone(tab, rec, c, n);
   if (why) await openEditor('copyfail:' + why); else { progress(1, '✓'); setTimeout(clearBadge, 1800); }
 }
+/** 복사하고 마무리한다: 확인하지 못한 삽입 화면이 담겼으면 알리고, 정해 두었으면 도록의 원본을 지운다. n = 가린 곳 */
+async function copyDone(tab, rec, canvas, n) {
+  const msg = n ? t('{n}곳을 가리고 복사했어요', { n }) : t('클립보드에 복사했어요'), frames = (rec.open || []).filter(q => q.k === 'frame').length;
+  const why = await copyInTab(tab, canvas, msg, !frames);
+  if (why) return why;
+  if (frames) await send(tab.id, { t: 'fs.note', id: rec.id, title: msg, frames }).catch(() => {});
+  const st = await getSettings();
+  if (n && st.dropOriginal) {
+    globalThis.TAKBON_PII.setWords(st.piiWords);
+    const hit = l => rec.pii.some(q => q.x < l.x + l.w && q.x + q.w > l.x && q.y < l.y + l.h && q.y + q.h > l.y);
+    await keepCovered(rec, [canvas], { open: rec.open, links: (rec.links || []).filter(l => !hit(l)) }).catch(() => {});
+  }
+  await tally();
+  return '';
+}
 /** 캡처한 탭에서 클립보드에 넣는다. 됐으면 '' · 안 됐으면 'clip' */
-async function copyInTab(tab, canvas, msg) {
+async function copyInTab(tab, canvas, msg, toast = true) {
   try {
     const blob = await canvas.convertToBlob({ type: 'image/png' });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [btoa(bin), msg, `${canvas.width}×${canvas.height}`, sealSvg(24)], func: async (b64, msg, size, seal) => {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [btoa(bin), msg, `${canvas.width}×${canvas.height}`, sealSvg(24), toast], func: async (b64, msg, size, seal, toast) => {
       try {
         const raw = atob(b64), u = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([u], { type: 'image/png' }) })]);
+        if (!toast) return '';
         const host = document.createElement('div'), sh = host.attachShadow({ mode: 'closed' });   // 페이지 스타일과 섞이지 않게
         sh.innerHTML = `<style>div{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#25231f;color:#f4f1ea;font:500 13px/1.4 system-ui,sans-serif;padding:7px 14px 7px 8px;border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.2);transition:opacity .2s;display:flex;align-items:center}svg{flex:none;margin-right:9px;animation:p .3s cubic-bezier(.5,0,.9,.6) backwards}@keyframes p{0%{transform:scale(1.9);opacity:0}55%{transform:scale(.93);opacity:1}}@media (prefers-reduced-motion:reduce){svg{animation:none}}span{opacity:.6;margin-left:8px;font-variant-numeric:tabular-nums}</style><div>${seal}${msg}<span>${size}</span></div>`;
         document.documentElement.appendChild(host);
@@ -550,14 +568,12 @@ async function finish(tab, mode, { surf, scale, truncated, pii, open, scan, el, 
   const parts = [];
   for (const c of canvases) parts.push(await c.convertToBlob({ type: 'image/png' }));
 
-  const first = canvases[0], tw = 360, th = Math.max(1, Math.min(440, Math.round(first.height * tw / first.width)));
-  const tc = new OffscreenCanvas(tw, th);
-  tc.getContext('2d').drawImage(first, 0, 0, first.width, Math.round(th * first.width / tw), 0, 0, tw, th);
-  const thumb = await tc.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+  const thumb = await thumbOf(canvases[0]);
 
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  await put({ id, createdAt: Date.now(), url: tab.url || '', title: tab.title || '', mode, width: surf.w, height: surf.maxY, scale, truncated: !!truncated, pii: pii || [], open: open || [], scan: scan || 'fail', ctx, el: el || null, range: range || null, modal: !!modal, links: (links || []).filter(l => l.x + l.w > 0 && l.y + l.h > 0 && l.x < surf.w / scale && l.y < surf.maxY / scale), parts, thumb });
-  await prune(opts.historyLimit);
+  const rec = { id, createdAt: Date.now(), url: tab.url || '', title: tab.title || '', mode, width: surf.w, height: surf.maxY, scale, truncated: !!truncated, pii: pii || [], open: open || [], scan: scan || 'fail', ctx, el: el || null, range: range || null, modal: !!modal, links: (links || []).filter(l => l.x + l.w > 0 && l.y + l.h > 0 && l.x < surf.w / scale && l.y < surf.maxY / scale), parts, thumb };
+  await put(rec);
+  await prune(opts.historyLimit, opts.keepDays);
   tell({ t: 'fs.done', id });
   let auto = after || opts.afterCapture;
   if (auto === 'ai' && !opts.integClaude) auto = 'ai-clip';               // 연동 없이 AI로: 편집기에서 한 장씩 복사로 시작
@@ -571,7 +587,7 @@ async function finish(tab, mode, { surf, scale, truncated, pii, open, scan, el, 
     }
     if (!why) {
       if (n) cover(canvases[0], pii, scale);
-      why = await copyInTab(tab, canvases[0], n ? t('{n}곳을 가리고 복사했어요', { n }) : t('클립보드에 복사했어요'));
+      why = await copyDone(tab, rec, canvases[0], n);
     }
     if (!why) { progress(1, '✓'); setTimeout(clearBadge, 1800); return; }
     auto = 'copyfail:' + why;

@@ -123,6 +123,82 @@ with sync_playwright() as p:
             ed and ed.close(); tgt.close()
         ctl.evaluate("chrome.storage.local.remove('piiWords')")
 
+    # ---------- 3.4: 새 화면 ----------
+    if run('new'):
+        base = lambda ed: Image.open(io.BytesIO(__import__('base64').b64decode(ed.evaluate("base.toDataURL('image/png').split(',')[1]"))))
+        recs = lambda: ctl.evaluate("import('./db.js').then(m => m.list()).then(a => a.map(r => ({ id: r.id, covered: r.covered || 0, pii: r.pii.length, title: r.title, links: r.links.map(l => l.href), w: r.width, h: r.height, scale: r.scale })))")
+        def stored(i=0, what='parts[0]'):
+            b = ctl.evaluate("async ([i, w]) => { const m = await import('./db.js'), r = (await m.list())[i], b = w === 'thumb' ? r.thumb : r.parts[0], u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 32768) s += String.fromCharCode(...u.subarray(k, k + 32768)); return btoa(s); }", [i, what])
+            return Image.open(io.BytesIO(__import__('base64').b64decode(b)))
+        han = lambda pg, sel='body': [x for x in pg.evaluate("s => [...document.querySelectorAll(s)].map(e => e.innerText).join('\\n').split('\\n')", sel) if re.search('[가-힣]', x) and x.strip() != '한국어' and '수신함' not in x]   # 언어 이름과 실제 폴더 이름은 그대로 둔다
+        out = []; ctx.on('request', lambda r: out.append(r.url) if not r.url.startswith(('chrome-extension:', 'http://127.0.0.1', 'http://localhost', 'data:', 'blob:', 'chrome:')) else None)
+        setting(format='png', afterCapture='editor', autoRedact=False)
+        tgt, ed = shot('gaps.html', 'full'); txt = ed.inner_text('#alerts'); ed.screenshot(path=f'{OUT}/34_확인못한곳.png')
+        check('K1 편집기: 몇 곳인지 알린다', '확인하지 못한 곳 3곳' in txt and '삽입 화면 1 · 큰 이미지 2' in txt, txt.replace('\n', ' / '))
+        ed.click('#piiRedact'); ed.wait_for_timeout(300); n0 = downloads(); ed.click('#save'); check('K3 확인하지 못한 곳만 남았으면 멈추지 않고 저장된다', len(fresh(n0)) == 1 and not asks(ed) and ed.query_selector('.unread') is not None)
+        ed.click('#openHide'); ed.wait_for_timeout(700); ed.screenshot(path=f'{OUT}/34_이곳도가림.png'); check('K4 한 번에 가린다', ed.query_selector('.unread') is None and ink(base(ed))[2] > 100000, ink(base(ed)))
+        ed.keyboard.press('Control+z'); ed.wait_for_timeout(400); check('K4 되돌리기', ed.query_selector('.unread') is not None and ink(base(ed))[2] < 20000, ink(base(ed))); ed.close(); tgt.close()
+        gate = "!!document.querySelector('#__takbon_gate')"
+        tgt, ed = shot('gaps.html', 'full', 'copy'); tgt.keyboard.press('Enter'); tgt.wait_for_timeout(2500); check('K3 바로 복사: 가리고 복사한 뒤 알림 카드가 뜬다', clip(tgt) is not None and not ed and tgt.evaluate(gate)); tgt.evaluate('scrollTo(0, 0)'); tgt.screenshot(path=f'{OUT}/34_복사뒤카드.png')
+        n = len(ctx.pages); tgt.mouse.click(1280 - 16 - 312 + 40, 12 + 72); tgt.wait_for_timeout(1500); e2 = next((x for x in ctx.pages if 'editor.html' in x.url), None); check('K3 카드에서 편집기로', bool(e2) and not tgt.evaluate(gate)); e2 and e2.close(); tgt.close()
+        tgt, ed = shot('modal.html', 'visible', 'copy'); check('K3 삽입 화면이 없으면 카드도 없다', clip(tgt) is not None and not tgt.evaluate(gate)); tgt.close()
+
+        # 도록 원본
+        tgt, ed = shot('pii.html', 'full'); ed.click('#piiRedact'); ed.wait_for_timeout(700); n0 = downloads(); ed.click('#save'); fresh(n0); ed.wait_for_selector('#after', timeout=8000); ed.wait_for_timeout(300); ed.screenshot(path=f'{OUT}/34_저장뒤.png')
+        check('K12 저장 뒤 알림', '가리고 저장했어요' in ed.inner_text('#after') and '원본이 남아 있어요' in ed.inner_text('#after') and ink(stored())[0] > 100, ed.inner_text('#after').replace('\n', ' / '))
+        before = ink(base(ed)); t0 = time.time(); ed.click('#dropOriginal'); ed.wait_for_selector('#after:has-text("가린 그림만")', timeout=20000); check('원본 지우기 걸린 시간', time.time() - t0 < 5, round(time.time() - t0, 2)); r = recs()[0]
+        check('K12 원본 지우기: 도록 그림에 개인정보가 없다', ink(stored())[0] == 0 and ink(stored(0, 'thumb'))[0] == 0 and ink(stored())[1] == before[1] and r['covered'] == 1, (ink(stored()), ink(stored(0, 'thumb'))))
+        check('K12 링크 · 제목에도 남지 않는다', r['links'] == ['https://example.com/ok'] and 'kim.test' not in r['title'], (r['links'], r['title']))
+        check('K12 되돌리기로도 나오지 않는다', ed.evaluate("document.querySelector('#undo').disabled") and '가린 그림만' in ed.inner_text('#after')); ed.screenshot(path=f'{OUT}/34_원본지운뒤.png')
+        ob = ctl.evaluate("import('./db.js').then(async m => { const o = await m.get(m.OUTBOX); return o ? [o.title, o.thumb.size] : null; })"); check('K12 팝업에 보일 조각에도 남지 않는다', ob is None or 'kim.test' not in ob[0], ob)
+        ed.reload(); ed.wait_for_timeout(2000); check('K12 다시 열어도 가린 그림', ink(base(ed))[0] == 0 and '남아 있지 않아요' in ed.inner_text('#alerts'), ed.inner_text('#alerts')); ed.close(); tgt.close()
+        # 가린 뒤 잘라도 링크가 남지 않는다 · 자른 채로 원본 지우기
+        tgt, ed = shot('pii.html', 'full'); ed.click('#piiRedact'); ed.wait_for_timeout(600); ed.evaluate("document.querySelector('[data-tool=crop]').click()"); ed.wait_for_timeout(200)
+        b = ed.evaluate("(() => { const r = document.querySelector('#base').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()"); ed.mouse.move(b[0] + b[2] / 2, b[1]); ed.mouse.down(); ed.mouse.move(b[0] + b[2] / 2, b[1] + 60, steps=4); ed.mouse.up(); ed.click('#cropOk'); ed.wait_for_timeout(800)
+        ed.click('#copyFull'); ed.wait_for_selector('#dropOriginal', timeout=8000); size = ed.evaluate("[base.width, base.height]"); ed.click('#dropOriginal'); ed.wait_for_selector('#after:has-text("가린 그림만")', timeout=20000); r = recs()[0]
+        check('K12 자른 그림도 자른 그대로 남는다', [r['w'], r['h']] == size == list(stored().size) and ink(stored())[0] == 0 and set(r['links']) <= {'https://example.com/ok'}, (size, r['w'], r['h'], r['links'])); ed.close(); tgt.close()
+        setting(dropOriginal=True)
+        tgt, ed = shot('pii.html', 'full'); n0 = downloads(); ed.click('#save'); ed.click('#heldGo'); f = fresh(n0); ed.wait_for_timeout(2000); check('K12 저절로 지우기(편집기)', ink(stored())[0] == 0 and '가린 그림만' in ed.inner_text('#after') and ink_path(f[0]['f'])[0] == 0, ed.inner_text('#after')); ed.close(); tgt.close()
+        tgt, ed = shot('pii.html', 'full'); n0 = downloads(); ed.click('#save'); ed.click('#heldRaw'); fresh(n0); ed.wait_for_timeout(1200); check('K12 그대로 저장하면 지우지 않는다', ink(stored())[0] > 100 and not ed.query_selector('#after')); ed.close(); tgt.close()
+        setting(autoRedact=True); tgt, ed = shot('pii.html', 'visible', 'copy'); tgt.wait_for_timeout(1200); check('K12 저절로 지우기(바로 복사)', ink(stored())[0] == 0 and ink(stored(0, 'thumb'))[0] == 0 and recs()[0]['covered'] == 1, ink(stored())); tgt.close()
+        setting(autoRedact=False, dropOriginal=False)
+        aged = "async d => { const m = await import('./db.js'), r = (await m.list())[0]; for (const n of d) await m.put({ ...r, id: 'old' + n, createdAt: Date.now() - n * 864e5 }); }"
+        has = lambda: ctl.evaluate("import('./db.js').then(m => m.list()).then(a => a.map(r => r.id).filter(i => i.startsWith('old')).sort())")
+        ctl.evaluate(aged, [3, 10, 400]); setting(historyLimit=300); tgt, ed = shot('orders.html', 'visible'); check('K13 정하지 않으면 그대로', has() == ['old10', 'old3', 'old400'], has()); ed.close(); tgt.close()
+        op = ctx.new_page(); op.goto(f'chrome-extension://{eid}/options.html'); op.wait_for_timeout(700); op.select_option('[name=keepDays]', '7'); op.wait_for_timeout(400)
+        tgt, ed = shot('orders.html', 'visible'); check('K13 기간이 지난 캡처만 지운다', has() == ['old3'], has()); ed.close(); tgt.close(); op.bring_to_front(); op.select_option('[name=keepDays]', '0'); op.wait_for_timeout(300)
+        check('K13 다시 열어도 고른 값', (op.reload(), op.wait_for_timeout(600), op.input_value('[name=keepDays]'))[2] == '0')
+
+        # 내 단어 화면
+        op.fill('#word', '가람 프로젝트, Hanji'); op.keyboard.press('Enter'); op.wait_for_timeout(300); loc = ctl.evaluate("chrome.storage.local.get('piiWords')")
+        check('K11 단어 넣기(쉼표로 여러 개)', loc.get('piiWords') == ['가람 프로젝트', 'Hanji'] and op.locator('#words li').count() == 2 and op.input_value('#word') == '', loc)
+        op.fill('#word', 'hanji'); op.click('#wordAdd'); check('같은 단어는 알린다', '이미 있는' in op.inner_text('#wordWarn')); op.fill('#word', '가'); op.click('#wordAdd'); check('한 글자는 알린다', '두 글자' in op.inner_text('#wordWarn')); op.fill('#word', '')
+        op.set_viewport_size({'width': 820, 'height': 900}); op.screenshot(path=f'{OUT}/34_설정.png', full_page=True); op.click('#words li:nth-child(1) button'); op.wait_for_timeout(200); check('단어 지우기', ctl.evaluate("chrome.storage.local.get('piiWords')")['piiWords'] == ['Hanji']); check('K11 동기화 저장소에 없음', 'anji' not in json.dumps(ctl.evaluate("chrome.storage.sync.get(null)"), ensure_ascii=False))
+        op.click('#words li button'); op.close()
+
+        # 의견
+        ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+        fb = ctx.new_page(); fb.set_viewport_size({'width': 640, 'height': 720}); fb.add_init_script("window.made = []; chrome.tabs.create = async o => { window.made.push(o.url); return {}; };"); fb.goto(f'chrome-extension://{eid}/feedback.html?what=wrong'); fb.wait_for_timeout(600); fb.screenshot(path=f'{OUT}/34_의견.png')
+        fb.click('#toGit'); check('K14 빈 글은 넘기지 않는다', fb.evaluate('made.length') == 0 and '내용을' in fb.inner_text('#msgWarn'))
+        fb.fill('#msg', '홍보 전화 010-2737-4571과 kim@test.com을 잘못 봤어요'); fb.click('#toGit'); v = fb.input_value('#msg'); check('K15 적은 글의 개인정보를 가리고 다시 보게 한다', fb.evaluate('made.length') == 0 and '2737' not in v and 'kim' not in v and '000-0000-0000' in v, v); fb.screenshot(path=f'{OUT}/34_의견_가림.png')
+        fb.click('#toGit'); import urllib.parse as U; q = U.parse_qs(U.urlparse(fb.evaluate('made[0]')).query); check('K14 GitHub 글: 보이는 것만 담는다', set(q) == {'title', 'body'} and q['body'][0].split('---')[1].strip() == fb.inner_text('#meta') and 'http' not in q['body'][0], q)
+        fb.bring_to_front(); fb.click('#toStore'); fb.wait_for_timeout(300); c = fb.evaluate('navigator.clipboard.readText()'); check('K14 스토어 지원 탭: 글을 복사하고 연다', fb.evaluate('made[1]').endswith('lgbhgofghgmknfmkikhbofkllionlifb/support') and fb.inner_text('#meta') in c, c)
+        fb.click('#what [data-v=wish]'); check('바라는 점에는 종류가 없다', not fb.is_visible('#kindBox') and '전화번호' not in fb.inner_text('#meta'), fb.inner_text('#meta')); fb.close()
+
+        # 별점 부탁: 한 번만
+        ctl.evaluate("chrome.storage.local.set({ thanks: { n: 0, since: Date.now() } })"); tgt, ed = shot('modal.html', 'visible')
+        def keep(): n0 = downloads(); ed.bring_to_front(); ed.click('#tabBtnFile'); ed.click('#save'); ed.wait_for_timeout(300); ed.query_selector('#heldRaw') and ed.click('#heldRaw'); fresh(n0); ed.wait_for_timeout(900)
+        keep(); check('K16 처음에는 부탁하지 않는다', not ed.is_visible('#rate')); ctl.evaluate("chrome.storage.local.set({ thanks: { n: 9, since: Date.now() - 4 * 864e5 } })")
+        keep(); ed.screenshot(path=f'{OUT}/34_별점.png'); check('K16 일이 끝난 뒤 한 번', ed.is_visible('#rate')); ed.click('#rateClose'); keep(); check('K16 닫으면 다시 나오지 않는다', not ed.is_visible('#rate') and ctl.evaluate("chrome.storage.local.get('thanks')") == {'thanks': {'done': 1}}); ed.close(); tgt.close()
+
+        # 영어 · 어두운 화면
+        setting(lang='en'); ctl.evaluate("chrome.storage.local.set({ piiWords: ['Hanji'] })")
+        for path in ('options.html', 'feedback.html?what=missed'):
+            pg = ctx.new_page(); pg.set_viewport_size({'width': 820, 'height': 900}); pg.emulate_media(color_scheme='dark'); pg.goto(f'chrome-extension://{eid}/{path}'); pg.wait_for_timeout(700); pg.screenshot(path=f'{OUT}/34_en_{path.split(".")[0]}.png', full_page=True); check(f'K19 영어 {path.split(".")[0]}에 한글 없음', not han(pg), han(pg)); pg.close()
+        tgt, ed = shot('gaps.html', 'full'); check('K19 영어 알림에 한글 없음', not han(ed, '#side'), han(ed, '#side')); ed.screenshot(path=f'{OUT}/34_en_편집기.png'); ed.close(); tgt.close()
+        setting(lang='ko'); ctl.evaluate("chrome.storage.local.remove('piiWords')")
+        check('K17 밖으로 나가는 요청 없음', not [u for u in out if 'example' not in u], out[:3])
+
     # ---------- 바로 복사 ----------
     if run('copy'):
         setting(autoRedact=False)

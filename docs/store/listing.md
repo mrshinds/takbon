@@ -21,9 +21,11 @@
 
 ■ 내보내기 전에 확인합니다
 · 전화번호, 이메일, 주민등록번호, 카드번호, 계좌번호, 여권번호, IP 주소, API 키 · 토큰으로 보이는 글자가 있으면 멈추고 묻습니다.
+· 표나 입력칸에 「받는 분」 「배송지」처럼 적힌 이름과 주소도 찾습니다. 자주 나오는 이름이나 프로젝트명은 직접 넣어 둘 수 있습니다.
+· 글자를 읽을 수 없는 큰 이미지와 다른 사이트의 삽입 화면은 점선으로 표시하고 알립니다.
 · 「가리고 저장」 한 번이면 모두 가린 뒤 저장합니다. 「항상 자동으로 가리기」를 켜면 묻지 않고 가립니다.
 · 흐리게 하지 않고 불투명하게 덮습니다. 가린 자리의 PDF 링크와 파일 이름에 든 개인정보도 남기지 않습니다.
-· 찾은 글자는 저장하지 않고 위치만 기억합니다.
+· 찾은 글자는 저장하지 않고 위치만 기억합니다. 가린 뒤에는 원본을 지워 가린 이미지만 남길 수 있습니다.
 
 ■ AI에 보여 주기 전에 한 번 거릅니다
 ChatGPT · Claude · Gemini 같은 AI 채팅에 화면을 보여 줄 때, 보여 줄 것만 골라서 보냅니다. 긴 캡처는 글자가 없는 줄을 기준으로 조각을 나눠 글자가 뭉개지지 않습니다.
@@ -37,7 +39,7 @@ ChatGPT · Claude · Gemini 같은 AI 채팅에 화면을 보여 줄 때, 보여
 자르기, 펜, 형광펜, 도형, 화살표, 글자, 번호, 모자이크를 지원합니다. PNG · JPG · PDF로 저장하며, PDF에서 페이지의 링크를 누를 수 있습니다.
 
 ■ 알아 두실 점
-글자의 모양을 보고 찾으므로 놓치거나 잘못 찾을 수 있습니다. 이미지 속 글자, 다른 사이트의 삽입 화면, 이름과 주소는 찾지 못합니다. 중요한 캡처는 내보내기 전에 한 번 더 확인해 주세요.
+글자의 모양을 보고 찾으므로 놓치거나 잘못 찾을 수 있습니다. 이미지 속 글자와 문장 속에 섞인 이름은 찾지 못합니다. 중요한 캡처는 내보내기 전에 한 번 더 확인해 주세요.
 
 서버 · 계정 · 사용 통계가 없습니다. 소스 코드는 GitHub에 MIT 라이선스로 공개되어 있습니다.
 
@@ -47,9 +49,11 @@ Screenshots often carry someone else's email, card number or account number with
 
 ■ Checks before you share
 · Pauses when it finds emails, card or account numbers, IP addresses, API keys or tokens, phone numbers (Korea, US and Canada, or any number with + and a country code), and Korean resident ID or passport numbers.
+· Finds names and addresses when a table heading or form label says so, such as “Customer” or “Ship to”. Add your own words to look for, too.
+· Outlines large images and embeds from other sites, which it can't read, and tells you about them.
 · “Hide and save” covers them all, then saves. Turn on “Always hide automatically” to skip the question.
 · Covers with solid black, not blur. Links under hidden areas are removed from PDFs, and file names are cleaned too.
-· Only positions are kept, never the text.
+· Only positions are kept, never the text. After hiding, you can delete the original and keep only the hidden version.
 
 ■ Redact before you show it to AI
 Share a screenshot with ChatGPT, Claude or Gemini and show only what you mean to. Tall captures are split between lines of text so the words stay readable.
@@ -63,7 +67,7 @@ Share a screenshot with ChatGPT, Claude or Gemini and show only what you mean to
 Crop, pen, highlighter, shapes, arrows, text, numbered steps, pixelate. Save as PNG, JPG, or PDF with clickable links.
 
 ■ Good to know
-Detection works by pattern, so it can miss things or flag the wrong text. It does not detect text inside images, embeds from other sites, names or postal addresses. Look over important captures before you share them.
+Detection works by pattern, so it can miss things or flag the wrong text. It does not detect text inside images or names in the middle of a sentence. Look over important captures before you share them.
 
 No servers, accounts or analytics. Open source on GitHub (MIT).
 

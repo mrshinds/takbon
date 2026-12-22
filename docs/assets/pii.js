@@ -72,6 +72,16 @@ globalThis.TAKBON_PII = (() => {
     }
     return true;
   }
+  /* 내 단어: 사용자가 설정에 적어 둔 이름 · 프로젝트명. 띄어쓰기와 대소문자는 달라도 되고, 영어 · 숫자는 낱말 전체가 같아야 한다 */
+  let WORDS = null;
+  const wordRe = w => {
+    const s = w.normalize('NFC').replace(/\s+/g, ' ').trim(); if ([...s].length < 2) return '';
+    const esc = c => c === ' ' ? '\\s*' : c.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&'), loose = (s.match(/[가-힣]/g) || []).length >= 4;
+    const body = [...s].map((c, i, a) => esc(c) + (loose && /[가-힣]/.test(c) && /[가-힣]/.test(a[i + 1] || '') ? '\\s?' : '')).join('');
+    return (/^[A-Za-z0-9]/.test(s) ? '(?<![A-Za-z0-9])' : '') + body + (/[A-Za-z0-9]$/.test(s) ? '(?![A-Za-z0-9])' : '');
+  };
+  function setWords(list) { const r = (list || []).map(String).sort((a, b) => b.length - a.length).map(wordRe).filter(Boolean); WORDS = r.length ? new RegExp(r.join('|'), 'giu') : null; }
+  const hasWord = s => { if (!WORDS) return false; WORDS.lastIndex = 0; return WORDS.test(s); };
   /** 글에서 개인정보로 보이는 자리: [[종류, 시작, 끝], …]. skip = 찾지 않을 종류 */
   function find(text, skip) {
     const out = [];
@@ -83,6 +93,7 @@ globalThis.TAKBON_PII = (() => {
         if (!out.some(r => a < r[2] && b > r[1])) out.push([type, a, b]);
       }
     }
+    if (WORDS) { WORDS.lastIndex = 0; let m; while ((m = WORDS.exec(text))) { const a = m.index, b = a + m[0].length; if (!out.some(r => a < r[2] && b > r[1])) out.push(['word', a, b]); } }   // 다른 규칙이 찾은 자리와 겹치면 그쪽을 따른다
     return skip && skip.length ? out.filter(r => !skip.includes(r[0])) : out;   // 뺀 종류도 먼저 찾아 두어야 다른 종류로 잘못 잡히지 않는다
   }
   const dots = s => s.replace(/[A-Za-z0-9]/g, '•');
@@ -91,7 +102,7 @@ globalThis.TAKBON_PII = (() => {
   function mask(text) {
     if (!text) return text;
     let s = '', at = 0;
-    for (const [, a, b] of find(text).sort((x, y) => x[1] - y[1])) { s += text.slice(at, a) + dots(text.slice(a, b)); at = b; }
+    for (const [ty, a, b] of find(text).sort((x, y) => x[1] - y[1])) { s += text.slice(at, a) + (ty === 'word' ? text.slice(a, b).replace(/\S/gu, '•') : dots(text.slice(a, b))); at = b; }
     s += text.slice(at);
     return s.replace(/[A-Za-z0-9._+-]{1,64}%40(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,24}/gi, dots).replace(KEYS, '$1•••');
   }
@@ -101,5 +112,5 @@ globalThis.TAKBON_PII = (() => {
     return find(s, ['ip', 'account', 'passport']).some(([t, a, b]) => t !== 'secret' || !/^[A-Fa-f0-9]+$/.test(s.slice(a, b)))   // 커밋 주소의 해시는 비밀 키가 아니다
       || /[?&#](?:token|access_token|id_token|refresh_token|api_key|apikey|secret|password|passwd|session|sessionid)=/i.test(s);
   }
-  return { find, mask, inUrl, TYPES: [...new Set(RULES.map(r => r[0]))] };
+  return { find, mask, inUrl, setWords, hasWord, TYPES: [...new Set(RULES.map(r => r[0]))] };
 })();

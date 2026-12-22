@@ -1,4 +1,5 @@
-import { list, remove, clear, forgetOutbox } from './db.js';
+import { list, remove, clear, forgetOutbox, prune } from './db.js';
+import { getSettings } from './settings.js';
 import { t, loadLang, applyDom, fmt } from './i18n.js';
 await loadLang(); applyDom();
 document.title = t('도록') + ' — ' + t('탁본');
@@ -37,4 +38,5 @@ async function render() {
   }
 }
 document.querySelector('#clear').onclick = async () => { if (confirm(t('도록을 모두 지울까요? 이미 저장한 파일은 그대로 남아요.'))) { await clear(); render(); } };
+const st = await getSettings(); if (st.keepDays) await prune(st.historyLimit, st.keepDays);
 render();

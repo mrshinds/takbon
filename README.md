@@ -3,7 +3,7 @@
 **개인정보 걱정 없는 화면 캡처.** 업무 중에 찍은 캡처에는 나도 모르게 다른 사람의 연락처나 계좌번호가 함께 담기곤 합니다. 탁본은 캡처를 저장하거나 복사하거나 AI 채팅에 보내기 전에 개인정보로 보이는 글자를 찾아 알려 주고, 한 번에 가리는 크롬 확장입니다. 웹페이지 전체와 스크롤로 고른 범위를 한 장으로 캡처해 PNG · JPG · PDF로 저장합니다.
 
 - 개인정보 찾기와 가리기는 모두 사용자 컴퓨터에서 실행합니다.
-- 캡처한 이미지와 설정은 사용자 컴퓨터에만 저장합니다. 서버 · 계정 · 사용 통계가 없습니다.
+- 캡처한 이미지는 사용자 컴퓨터에만 저장합니다. 서버 · 계정 · 사용 통계가 없습니다.
 - 페이지는 캡처를 시작한 탭에서만 읽습니다.
 - Claude 연동과 수신함 폴더 기능은 기본으로 꺼져 있습니다.
 - MIT 라이선스로 공개한 개인 오픈소스 프로젝트입니다.
@@ -25,12 +25,14 @@
 | 전체 페이지 → 바로 복사 | 직접 지정 | 편집기를 거치지 않고 클립보드에 복사합니다. |
 
 - **내보내기 전 확인**: 저장 · 복사 · AI 채팅에 보내기 전에 개인정보로 보이는 글자가 있으면 멈추고 묻습니다. 「가리고 저장」을 누르면 모두 가린 뒤 저장합니다. 설정에서 「항상 자동으로 가리기」를 켜면 묻지 않고 가립니다.
-  - 찾는 항목은 전화번호, 이메일, 주민등록번호, 카드번호, 계좌번호, 여권번호, IP 주소, API 키 · 토큰이며 설정에서 고를 수 있습니다. 찾은 글자는 저장하지 않고 위치만 기억합니다.
+  - 찾는 항목은 이름, 주소지, 전화번호, 이메일, 주민등록번호, 카드번호, 계좌번호, 여권번호, IP 주소, API 키 · 토큰이며 설정에서 고를 수 있습니다. 찾은 글자는 저장하지 않고 위치만 기억합니다.
+  - 이름과 주소지는 표의 머리글이나 입력칸에 「받는 분」 「배송지」처럼 적혀 있을 때 찾습니다. 자주 나오는 이름이나 프로젝트명은 설정의 「내 단어」에 적어 두면 늘 찾습니다.
+  - 다른 사이트의 삽입 화면과 큰 이미지는 글자를 읽을 수 없으므로 점선으로 표시하고 몇 곳인지 알립니다. 「이곳도 가리기」로 한 번에 덮을 수 있습니다.
   - 흐리게 하지 않고 불투명하게 덮습니다. 가린 자리의 PDF 링크를 지우고, 낙관 · 파일 이름에 든 개인정보도 함께 가립니다.
 - **편집기**: 자르기, 펜, 형광펜, 사각형, 원, 화살표, 선, 글자, 번호, 모자이크, 검게 가리기를 지원합니다. 되돌리기는 Ctrl+Z, 저장은 Ctrl+S입니다.
 - **저장**: PNG · JPG · PDF로 저장합니다. PDF는 A4 여러 쪽(글줄 사이에서 나눔) 또는 긴 한 쪽으로 만들 수 있고, 페이지에 있던 링크를 PDF에서도 누를 수 있습니다. 주소와 캡처 시각을 이미지 아래에 남기는 낙관 기능이 있습니다.
 - **AI 채팅에 보내기**: ChatGPT · Claude · Gemini 같은 AI 채팅은 긴 이미지를 줄여서 읽기 때문에 글자가 뭉개집니다. 탁본은 글자가 없는 줄을 기준으로 한 변 2000px 이하 조각으로 나눠, 한 장씩 복사하거나 폴더로 내보냅니다.
-- **도록**: 최근 캡처를 이 컴퓨터에 보관하고 다시 열 수 있습니다.
+- **도록**: 최근 캡처를 이 컴퓨터에 보관하고 다시 열 수 있습니다. 가려서 내보낸 뒤 원본을 지워 가린 이미지만 남기거나, 보관 기간을 정할 수 있습니다.
 
 ## 설치
 
@@ -57,9 +59,9 @@
 
 ## 알려진 한계
 
-- 개인정보 찾기는 글자의 모양을 보고 판단하므로 놓치거나 잘못 찾을 수 있습니다. 이미지 속 글자, 다른 사이트의 삽입 화면, 이름과 주소는 찾지 못합니다. 중요한 캡처는 내보내기 전에 한 번 더 확인하는 것이 좋습니다.
-- 페이지 바닥글(`footer`)에 있는 회사 대표 전화와 이메일은 공개된 정보로 보고 알리지 않습니다.
-- 도록에는 가리지 않은 원본이 남습니다. 이 컴퓨터의 크롬에만 저장되며 도록에서 지울 수 있습니다.
+- 개인정보 찾기는 글자의 모양을 보고 판단하므로 놓치거나 잘못 찾을 수 있습니다. 이미지 속 글자와 다른 사이트의 삽입 화면은 읽지 못합니다. 이름과 주소는 표나 입력칸에 무엇인지 적혀 있을 때만 찾고, 문장 속에 섞인 것은 찾지 못합니다. 중요한 캡처는 내보내기 전에 한 번 더 확인하는 것이 좋습니다.
+- 페이지 바닥글(`footer`)에 있는 회사 연락처와 주소는 공개된 정보로 보고 알리지 않습니다.
+- 도록에는 가리지 않은 원본이 남습니다. 이 컴퓨터의 크롬에만 저장되며, 편집기의 「원본 지우기」나 설정의 「가려서 내보내면 원본 지우기」로 가린 이미지만 남길 수 있습니다.
 - 크롬 정책상 `chrome://` 페이지, 크롬 웹 스토어, 새 탭은 캡처할 수 없습니다.
 - 가로로 넘치는 페이지는 보이는 폭까지만 담깁니다.
 - 크롬은 화면 캡처를 1초에 두 번까지만 허용해, 화면 한 장에 0.6초 정도 걸립니다.
@@ -93,7 +95,9 @@ takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or 
 
 **Capture** — Full page (Alt+Shift+F) with sticky headers shown once, lazy images loaded, and open dialogs expanded to their full length. Range (Alt+Shift+D): click to start, scroll, click to end; the guide snaps to image, table and paragraph edges. Visible area (Alt+Shift+V) with an optional 3/5/10 s delay. Element (Alt+Shift+E). Full page → copy (assign your own key).
 
-**Checks before sharing** — If a capture seems to contain personal data, takbon pauses before you save, copy or send it to an AI chat, and hides everything in one click. It looks for emails, card and account numbers, IP addresses, API keys and tokens, phone numbers (Korea, the US and Canada, and any number written with + and a country code), and Korean resident ID and passport numbers. Hidden areas are covered with solid black, links under them are removed from PDFs, and file names and source stamps are cleaned too. Turn on “Always hide automatically” to skip the question. Everything runs on your computer, and only positions are kept, never the text. It works by pattern, so it can miss things: text inside images, embeds from other sites, names and postal addresses are not detected.
+**Checks before sharing** — If a capture seems to contain personal data, takbon pauses before you save, copy or send it to an AI chat, and hides everything in one click. It looks for emails, card and account numbers, IP addresses, API keys and tokens, phone numbers (Korea, the US and Canada, and any number written with + and a country code), and Korean resident ID and passport numbers. Names and postal addresses are found when a table heading or form label says so, such as “Customer” or “Ship to”, and you can add your own words to look for. Hidden areas are covered with solid black, links under them are removed from PDFs, and file names and source stamps are cleaned too. Turn on “Always hide automatically” to skip the question. Everything runs on your computer, and only positions are kept, never the text. It works by pattern, so it can miss things. It can't read large images or embeds from other sites, so it outlines them and tells you how many there are. Names in the middle of a sentence are not detected.
+
+**History** — Recent captures stay on your computer. After you hide something you can delete the original so only the hidden version remains, or set how long captures are kept.
 
 **Editor** — Crop, pen, highlighter, shapes, arrows, text, numbered steps, pixelate, black out. Undo, Ctrl+S to save.
 

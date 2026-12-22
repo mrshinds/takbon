@@ -105,10 +105,12 @@ export function when(ms) { const d = new Date(ms); return `${d.getFullYear()}-${
 
 /** Claude에 함께 보낼 짧은 설명(입력창·context.md 공용) */
 export function contextText(rec, tiles, { el = true, heading = '', mask = true, total = 0 } = {}) {
-  const out = contextRaw(rec, tiles, { el, heading, total });
+  const out = contextRaw(rec, tiles, { el, heading, total, mask });
   return mask ? maskText(out) : out;
 }
-function contextRaw(rec, tiles, { el, heading, total }) {
+/** 이름과 주소는 글자 모양만으로 가릴 수 없다. 요소에서 찾았으면 요소의 글자와 HTML을 글로 내보내지 않는다 */
+export const bareEl = (rec, mask) => mask && (rec.pii || []).some(q => q.t === 'name' || q.t === 'address') ? { ...rec.el, text: '', html: '' } : rec.el;
+function contextRaw(rec, tiles, { el, heading, total, mask }) {
   const c = rec.ctx || {}, k = rec.scale || 1;
   const L = [];
   if (heading) L.push(heading);
@@ -120,7 +122,7 @@ function contextRaw(rec, tiles, { el, heading, total }) {
   const g = rec.range;
   if (g && (rec.mode === 'region' || rec.mode === 'element')) L.push(T('페이지 속 위치: 위에서 {a}–{b}px, 왼쪽에서 {c}–{d}px', { a: fmtNum(g.y), b: fmtNum(g.y + g.h), c: fmtNum(g.x), d: fmtNum(g.x + g.w) }));
   if (tiles && tiles.length > 1) L.push(T(total > tiles.length ? '그림 {n}장(전체 {m}장 가운데 앞부분), 위에서 아래 순서:' : '그림 {n}장, 위에서 아래 순서:', { n: tiles.length, m: total }) + ' ' + tiles.map((t, i) => `${i + 1}) ${fmtNum(t.cssY0)}–${fmtNum(t.cssY1)}px`).join(' '));
-  if (el && rec.el) L.push('', elementText(rec.el, false, false));
+  if (el && rec.el) L.push('', elementText(bareEl(rec, mask), false, false));
   return L.join('\n');
 }
 

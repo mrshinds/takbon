@@ -1,6 +1,7 @@
 import { DEFAULTS, getSettings, setSettings } from './settings.js';
 import { ownDownload, inboxNow, joinPath, sepOf, CAP_SPLIT, CAP_OLD, DL_SPLIT } from './inbox.js';
 import { t, loadLang, applyDom, LANGS } from './i18n.js';
+import { STORE } from './links.js';
 import './pii.js';
 import './label.js';
 await loadLang(); applyDom();
@@ -14,10 +15,11 @@ async function load() {
   if (s.integClaude && !(await chrome.permissions.contains(CLAUDE))) s.integClaude = false;   // 권한을 거둔 뒤면 꺼진 것으로 본다
   for (const el of f.elements) { if (!el.name) continue; if (el.type === 'checkbox') el.checked = !!s[el.name]; else el.value = s[el.name]; }
   kinds(s.piiSkip || []);
+  words = s.piiWords; drawWords();
   shows();
 }
 /* 찾을 항목: 끈 종류만 기억한다(새 종류가 생기면 저절로 켜져 있게) */
-const KINDS = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰', name: '이름', address: '주소지' };
+const KINDS = { name: '이름', address: '주소지', phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰' };
 function kinds(skip) {
   $('#kinds').replaceChildren(...Object.keys(KINDS).filter(k => globalThis.TAKBON_PII.TYPES.includes(k)).map(k => {
     const l = document.createElement('label'), c = document.createElement('input'), s = document.createElement('span');
@@ -38,7 +40,7 @@ const IDLE = t('바꾸면 바로 저장돼요.');
 function saved() { status.textContent = t('저장했어요'); status.classList.add('ok'); clearTimeout(saved.t); saved.t = setTimeout(() => { status.textContent = IDLE; status.classList.remove('ok'); }, 1600); }
 function oops(m) { status.textContent = m; status.classList.remove('ok'); }
 async function commit(el) {
-  let v = el.type === 'checkbox' ? el.checked : el.value;
+  let v = el.type === 'checkbox' ? el.checked : el.name === 'keepDays' ? +el.value : el.value;
   if (el.type === 'number') {                  // 비우거나 잘못 넣으면 처음 값, 범위 밖이면 끝값
     const raw = String(el.value).trim(); let n = raw === '' ? NaN : Math.round(Number(raw));
     if (!Number.isFinite(n)) n = DEFAULTS[el.name];
@@ -60,6 +62,34 @@ f.addEventListener('change', e => {
   if (el.type === 'number') { clearTimeout(timers[el.name]); timers[el.name] = setTimeout(() => commit(el), 400); }  // 화살표를 누르고 있어도 한 번만 저장
   else commit(el);
 });
+
+/* 내 단어: 이 컴퓨터에만 둔다(chrome.storage.local) */
+const WORD_MAX = 100, fold = s => s.normalize('NFC').replace(/\s+/g, '').toLowerCase();
+let words = [];
+function drawWords() {
+  $('#words').replaceChildren(...words.map(w => {
+    const li = document.createElement('li'), b = document.createElement('button'); li.textContent = w;
+    b.type = 'button'; b.textContent = '×'; b.setAttribute('aria-label', t('{w} 지우기', { w })); b.onclick = () => putWords(words.filter(x => x !== w)).then(() => $('#word').focus());
+    li.append(b); return li;
+  }));
+}
+async function putWords(list) { try { await chrome.storage.local.set({ piiWords: list }); words = list; drawWords(); saved(); return true; } catch { oops(t('저장하지 못했어요. 잠시 뒤 다시 바꿔 보세요.')); return false; } }
+async function addWord() {                         // 쉼표나 줄바꿈으로 여러 개를 한 번에 넣어도 된다
+  const box = $('#word'), warn = m => { $('#wordWarn').textContent = m; box.focus(); };
+  const got = box.value.split(/[,，\n]/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!got.length || got.some(w => [...fold(w)].length < 2)) return warn(t('두 글자 이상 적어 주세요.'));
+  const list = [...words]; for (const w of got) if (!list.some(x => fold(x) === fold(w))) list.push(w);
+  if (list.length === words.length) return warn(t('이미 있는 단어예요.'));
+  if (list.length > WORD_MAX) return warn(t('단어는 {n}개까지 넣을 수 있어요.', { n: WORD_MAX }));
+  if (await putWords(list)) { box.value = ''; warn(''); }
+}
+$('#wordAdd').onclick = addWord;
+$('#word').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addWord(); } };
+$('#word').oninput = () => { $('#wordWarn').textContent = ''; };
+
+/* 의견 */
+$('#tellUs').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('feedback.html') });
+$('#rateUs').onclick = () => chrome.tabs.create({ url: STORE + '/reviews' });
 
 /* 단축키 */
 const NAMES = { 'capture-full': '전체 페이지', 'capture-visible': '보이는 화면', 'capture-region': '범위', 'capture-element': '요소', 'capture-copy': '전체 페이지 → 바로 복사' };

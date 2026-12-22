@@ -30,7 +30,7 @@
    "applicationCategory": "BrowserApplication",
    "applicationSubCategory": "Screenshot",
    "operatingSystem": "Google Chrome",
-   "softwareVersion": "3.3.0",
+   "softwareVersion": "3.4.0",
    "inLanguage": [
     "ko",
     "en"
@@ -63,7 +63,9 @@
     "Emails, IP addresses, API keys and tokens",
     "Card numbers and account numbers",
     "Phone numbers",
-    "Korean resident ID and passport numbers"
+    "Korean resident ID and passport numbers",
+    "Names and postal addresses",
+    "Your own words"
    ]
   },
   {
@@ -83,7 +85,7 @@
      "name": "Are my screenshots uploaded anywhere?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "No. There is no server. Captures and settings are stored only on your computer, and an image leaves it only when you copy or send it yourself."
+      "text": "No. There is no server. Captures are stored only on your computer, and an image leaves it only when you copy or send it yourself."
      }
     },
     {
@@ -142,7 +144,7 @@
    "description": "A 15-second video: takbon captures an orders page, hides the 61 spots it found in one click, and saves the image",
    "thumbnailUrl": "https://mrshinds.github.io/takbon/assets/takbon-en.jpg",
    "contentUrl": "https://mrshinds.github.io/takbon/assets/takbon-en.mp4",
-   "uploadDate": "2026-12-22",
+   "uploadDate": "2026-12-23",
    "duration": "PT15S"
   }
  ]
@@ -168,7 +170,7 @@ Refund account: 110-200-100000
 Address: 12 Meokgol-ro, 3F, Solbit
 Server: 203.0.113.24</textarea></div>
   <div class="row"><p id="found" role="status"></p><button type="button" class="b" id="hide">Hide all</button><button type="button" class="b q" id="copy">Copy redacted text</button></div></div>
- <div class="lists"><h3>What it finds</h3><ul><li><b>Emails, IP addresses, API keys and tokens</b><span>In any language</span></li><li><b>Card numbers and account numbers</b><span>Dates are left alone</span></li><li><b>Phone numbers</b><span>US, Canadian and Korean formats, and any number written with + and a country code</span></li><li><b>Korean resident ID and passport numbers</b><span>Other countries’ ID formats are not covered yet</span></li></ul><h3>What it misses</h3><ul class="no"><li><b>Names and postal addresses</b><span>They stay visible in the text on this page too</span></li><li><b>Text inside images</b><span>Photos and scanned documents</span></li><li><b>Embeds from other sites</b><span>Frames loaded from another domain</span></li></ul><p>It works by pattern, so it can miss things or flag the wrong text. Look over important captures before you share them.</p></div>
+ <div class="lists"><h3>What it finds</h3><ul><li><b>Emails, IP addresses, API keys and tokens</b><span>In any language</span></li><li><b>Card numbers and account numbers</b><span>Dates are left alone</span></li><li><b>Phone numbers</b><span>US, Canadian and Korean formats, and any number written with + and a country code</span></li><li><b>Korean resident ID and passport numbers</b><span>Other countries’ ID formats are not covered yet</span></li><li><b>Names and postal addresses</b><span>When a table heading or form label says so, like “Customer” or “Ship to”</span></li><li><b>Your own words</b><span>Names or project names you add in Settings</span></li></ul><h3>What it misses</h3><ul class="no"><li><b>Text inside images</b><span>Large images are outlined and pointed out</span></li><li><b>Embeds from other sites</b><span>It tells you how many there are and can cover them all</span></li><li><b>Names in running text</b><span>Like the ones in the text on this page</span></li></ul><p>It works by pattern, so it can miss things or flag the wrong text. Look over important captures before you share them.</p></div>
 </div></section>
 
 <section class="w ai"><div><h2>Check it yourself before you show it to AI</h2><p>Tools that let AI look at your screen are handy, but they see everything on it. With takbon a person checks first and hands over only what should be seen.</p><p>AI chats such as ChatGPT, Claude and Gemini shrink tall images, so the text blurs. takbon finds rows without text and splits the capture into pieces of at most 2000 px per side. Copy them one by one or export them to a folder.</p><p>If you use the Claude desktop app, turn on the integration and type “look at my takbon capture” in a chat. The connector reads only the captures you exported from the editor.</p></div>
@@ -178,7 +180,7 @@ Server: 203.0.113.24</textarea></div>
 
 <section class="w priv"><h2>Captures stay on your computer</h2><dl><div><dt>There is no server</dt><dd>Finding and hiding personal data both happen on your computer. No account, no usage statistics.</dd></div><div><dt>The text it finds is never stored</dt><dd>takbon remembers only where it is.</dd></div><div><dt>It reads only the tab you capture</dt><dd>It does not ask for access to every site when you install it.</dd></div><div><dt>It covers instead of blurring</dt><dd>Hidden spots are solid black, and links under them in PDFs and personal data in file names are removed too.</dd></div></dl></section>
 
-<section class="well"><div class="w faq"><h2>Questions</h2><dl><div><dt>Can it hide personal data in screenshots automatically?</dt><dd>Yes. takbon asks before you save or copy, and “Hide and save” covers everything it found. Turn on “Always hide automatically” in Settings to skip the question.</dd></div><div><dt>Are my screenshots uploaded anywhere?</dt><dd>No. There is no server. Captures and settings are stored only on your computer, and an image leaves it only when you copy or send it yourself.</dd></div><div><dt>How do I redact a screenshot before pasting it into ChatGPT or Claude?</dt><dd>Capture the page with takbon and copy it from “Send to AI” in the editor. If something still looks like personal data, takbon stops and asks before you copy.</dd></div><div><dt>Why does text get blurry when I paste a long screenshot into ChatGPT?</dt><dd>AI chats shrink tall images before reading them. takbon splits the image between lines of text so the letters keep their size.</dd></div><div><dt>Why solid black instead of blur?</dt><dd>Blurred or pixelated text can sometimes be recovered. A solid cover leaves nothing of the original letters. Pixelate is still there as a tool.</dd></div><div><dt>Does it work outside Korea?</dt><dd>Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone numbers are found in US, Canadian and Korean formats, and anywhere when written with + and a country code. ID formats are Korean for now.</dd></div><div><dt>Is it free?</dt><dd>Yes. It is a personal open-source project under the MIT license, and anyone can read the code on GitHub.</dd></div><div><dt>Which browsers does it support?</dt><dd>It is tested on Chrome. Chrome does not allow extensions to capture its settings pages, the Chrome Web Store or the new tab page.</dd></div></dl></div></section>
+<section class="well"><div class="w faq"><h2>Questions</h2><dl><div><dt>Can it hide personal data in screenshots automatically?</dt><dd>Yes. takbon asks before you save or copy, and “Hide and save” covers everything it found. Turn on “Always hide automatically” in Settings to skip the question.</dd></div><div><dt>Are my screenshots uploaded anywhere?</dt><dd>No. There is no server. Captures are stored only on your computer, and an image leaves it only when you copy or send it yourself.</dd></div><div><dt>How do I redact a screenshot before pasting it into ChatGPT or Claude?</dt><dd>Capture the page with takbon and copy it from “Send to AI” in the editor. If something still looks like personal data, takbon stops and asks before you copy.</dd></div><div><dt>Why does text get blurry when I paste a long screenshot into ChatGPT?</dt><dd>AI chats shrink tall images before reading them. takbon splits the image between lines of text so the letters keep their size.</dd></div><div><dt>Why solid black instead of blur?</dt><dd>Blurred or pixelated text can sometimes be recovered. A solid cover leaves nothing of the original letters. Pixelate is still there as a tool.</dd></div><div><dt>Does it work outside Korea?</dt><dd>Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone numbers are found in US, Canadian and Korean formats, and anywhere when written with + and a country code. ID formats are Korean for now.</dd></div><div><dt>Is it free?</dt><dd>Yes. It is a personal open-source project under the MIT license, and anyone can read the code on GitHub.</dd></div><div><dt>Which browsers does it support?</dt><dd>It is tested on Chrome. Chrome does not allow extensions to capture its settings pages, the Chrome Web Store or the new tab page.</dd></div></dl></div></section>
 </main>
 <footer><div class="w"><img src="../assets/icon.png" width="76" height="76" alt=""><div><h2>Takbon is the Korean word for a stone rubbing</h2><p>It lifts a web page onto one sheet and keeps other people’s details under the ink.</p><a class="go" href="https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb">Add to Chrome</a></div>
  <ul><li><a href="https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb">Chrome Web Store</a></li><li><a href="https://github.com/mrshinds/takbon">GitHub repository</a></li><li><a href="https://github.com/mrshinds/takbon/blob/main/PRIVACY.md">Privacy policy</a></li><li><a href="https://github.com/mrshinds/takbon/blob/main/CHANGELOG.md">Changelog (Korean)</a></li><li><a href="https://github.com/mrshinds/takbon/issues">Questions and bug reports</a></li><li><a href="https://fairy.hada.io/@takbon">Sponsor on Fairy</a></li></ul></div></footer>

@@ -734,8 +734,10 @@
    * 페이지가 읽거나 건드리지 못하게 닫힌 섀도 DOM에 그리고, 사람이 누른 것만 받는다 */
   const NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰', name: '이름', address: '주소지', word: '내 단어' };
   let card = null;
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   function closeGate() { if (card) { card.remove(); card = null; } }
-  function gate({ id, counts }) {
+  /** 카드의 틀: 페이지 오른쪽 위, 닫힌 섀도 DOM */
+  function shell() {
     closeGate();
     const host = card = document.createElement('div'); host.id = '__takbon_gate';
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;top:12px;right:16px';
@@ -751,10 +753,25 @@
       button:hover{background:var(--h)}button.m{flex:1;background:var(--b);border-color:var(--b);color:var(--ob)}button.m:hover{opacity:.88}
       button:focus-visible{outline:2px solid var(--s);outline-offset:1px}
       button.x{position:absolute;right:8px;top:9px;border:0;padding:2px 7px;font-weight:400;font-size:16px;line-height:20px;color:var(--i2)}
+      .n{border-top:1px solid var(--l)}
       button.e{border:0;padding:6px 0 0;font-weight:500;font-size:12px;color:var(--i2);text-decoration:underline;text-underline-offset:2px}button.e:hover{background:none;color:var(--i)}
       button[disabled]{opacity:.5;cursor:default}`;
-    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
-    const box = el('div', 'c'); box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'h');
+    const box = el('div', 'c'); sh.append(css, box);
+    return { host, box };
+  }
+  /** 복사를 마친 뒤: 읽지 못한 삽입 화면이 그대로 담겼다고 알린다. 묻는 것이 아니므로 초점은 옮기지 않고, 10초 뒤 저절로 닫힌다 */
+  function note({ id, title, frames }) {
+    const { host, box } = shell(); box.classList.add('n'); box.setAttribute('role', 'status');
+    const x = el('button', 'x', '×'), edit = el('button', 'e', t('편집기에서 확인하기')); x.setAttribute('aria-label', t('닫기'));
+    x.onclick = e => { if (e.isTrusted) closeGate(); };
+    edit.onclick = e => { if (!e.isTrusted) return; closeGate(); chrome.runtime.sendMessage({ t: 'fs.gateDo', id, choice: 'edit' }).catch(() => {}); };
+    box.append(el('h2', '', title), el('p', '', t('삽입 화면 {n}곳은 글자를 읽지 못해 그대로 담겼어요.', { n: frames })), edit, x);
+    document.documentElement.appendChild(host);
+    let timer = 0; const go = () => { timer = setTimeout(() => { if (card === host) closeGate(); }, 10000); };
+    box.onmouseenter = () => clearTimeout(timer); box.onmouseleave = go; go();
+  }
+  function gate({ id, counts }) {
+    const { host, box } = shell(); box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'h');
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     const h = el('h2', '', t('개인정보로 보이는 글자 {n}곳', { n: total })); h.id = 'h';
     const list = el('p', 'k', Object.entries(counts).map(([ty, n]) => `${t(NAMES[ty] || ty)} ${n}`.replace(/ /g, '\u00a0')).join(' · '));
@@ -771,7 +788,7 @@
     hide.onclick = pick('hide'); raw.onclick = pick('raw'); edit.onclick = pick('edit'); x.onclick = pick('close');
     const mine = e => { e.stopPropagation(); if (e.type === 'keydown' && e.key === 'Escape') pick('close')(e); };   // 페이지의 단축키로 새지 않게
     for (const ev of ['keydown', 'keyup', 'keypress']) box.addEventListener(ev, mine);
-    row.append(hide, raw); box.append(h, list, why, row, edit, x); sh.append(css, box);
+    row.append(hide, raw); box.append(h, list, why, row, edit, x);
     document.documentElement.appendChild(host);
     hide.focus({ preventScroll: true });
   }
@@ -1313,6 +1330,7 @@
       case 'fs.scan': { let r; try { r = scanPII(msg.skip, msg.words); } catch (e) { r = { error: String(e && e.message || e) }; } reply(r); break; }
       case 'fs.hi': reply({ v: chrome.runtime.getManifest().version }); break;
       case 'fs.gate': gate(msg); reply({ ok: true }); break;
+      case 'fs.note': note(msg); reply({ ok: true }); break;
       case 'fs.ctx': reply({ vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, docW: document.documentElement.scrollWidth, docH: document.documentElement.scrollHeight }); break;
       case 'fs.pick':
         closeGate();

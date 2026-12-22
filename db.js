@@ -26,8 +26,8 @@ export async function list() {
   return all.filter(r => r.id !== OUTBOX).sort((a, b) => b.createdAt - a.createdAt);
 }
 export async function forgetOutbox(id) { const ob = await get(OUTBOX); if (ob && (!id || ob.recId === id)) await remove(OUTBOX); }
-export async function prune(limit) {
-  if (!limit || limit < 1) return;
-  const all = await list();
-  for (const r of all.slice(limit)) await remove(r.id);
+/** 개수(limit)를 넘거나 보관 기간(days, 0이면 정하지 않음)이 지난 캡처를 지운다 */
+export async function prune(limit, days = 0) {
+  const all = await list(), old = days > 0 ? Date.now() - days * 864e5 : 0;
+  for (const [i, r] of all.entries()) if ((limit >= 1 && i >= limit) || r.createdAt < old) { await remove(r.id); await forgetOutbox(r.id); }
 }

@@ -1,0 +1,17 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>의견 보내기 — 탁본</title><link rel="stylesheet" href="ui.css"><link rel="icon" href="icons/32.png"></head>
+<body class="fbpage"><main class="fb">
+<h1><i class="mark"></i><span data-t>의견 보내기</span></h1>
+<div class="field"><span class="lab" id="whatLab" data-t>무엇을 알려 주시나요?</span>
+  <div class="pick" id="what" role="group" aria-labelledby="whatLab"></div></div>
+<div class="field" id="kindBox"><label for="kind" data-t>종류</label><select id="kind"></select></div>
+<div class="field"><label for="msg" id="ask"></label>
+  <textarea class="box" id="msg" maxlength="2000" aria-describedby="msgHint"></textarea>
+  <p class="hint" id="msgHint" data-t>실제 번호나 이름은 0이나 ○로 바꿔 적어 주세요. 개인정보로 보이는 글자는 넘기기 전에 가려요.</p>
+  <p class="hint warn" id="msgWarn" role="alert"></p></div>
+<div class="field"><span class="lab" data-t>함께 전해지는 내용</span>
+  <div class="with"><p id="meta"></p><p data-t>찾은 글자, 캡처, 페이지 주소는 넣지 않아요.</p></div></div>
+<div class="sendto">
+  <div><span><b data-t>크롬 웹 스토어 지원 탭</b><i data-t>쓴 글을 복사하고 지원 탭을 열어요. 붙여 넣어 올리면 돼요. 구글 계정이 필요해요.</i></span><button class="btn primary" id="toStore" data-t>복사하고 열기</button></div>
+  <div><span><b>GitHub</b><i data-t>글이 채워진 새 글 화면을 열어요. 누구나 볼 수 있고, GitHub 계정이 필요해요.</i></span><button class="btn" id="toGit" data-t>GitHub 열기</button></div>
+</div>
+</main><script type="module" src="feedback.js"></script></body></html>
