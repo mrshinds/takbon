@@ -9,7 +9,6 @@ chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.l
 let job = null;        // { tabId, cancel, progress }
 let lastShot = 0;
 let lastError = '';
-let waiting = false;   // 복사하기 전에 묻고 있는가(답할 때까지 아이콘에 몇 곳인지 띄워 둔다)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const send = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg);
@@ -209,7 +208,7 @@ function cover(canvas, pii, scale) {
 }
 /** 묻는 카드의 답: 도록에 넣어 둔 그림을 다시 읽어 가리고(또는 그대로) 복사한다 */
 async function gateDo(tab, { id, choice }) {
-  clearBadge();
+  badgeAsk(tab.id, null);
   if (choice === 'close') return;
   const rec = await get(id);
   const openEditor = auto => chrome.tabs.create({ url: chrome.runtime.getURL(`editor.html?id=${id}${auto ? '&auto=' + encodeURIComponent(auto) : ''}`), index: tab.index + 1, openerTabId: tab.id });
@@ -250,8 +249,9 @@ function progress(p, label) {
   chrome.action.setBadgeText({ text: label || Math.round(p * 100) + '%' });
   tell({ t: 'fs.progress', p, label });
 }
-function badgeAsk(n) { chrome.action.setBadgeBackgroundColor({ color: '#b8402c' }); chrome.action.setBadgeText({ text: String(n) }); }
-function clearBadge() { waiting = false; chrome.action.setBadgeText({ text: '' }); }
+/** 복사하기 전에 묻는 동안 그 탭의 아이콘에 몇 곳인지 띄워 둔다(null이면 지운다. 페이지를 떠나면 크롬이 저절로 지운다) */
+function badgeAsk(tabId, n) { if (n) chrome.action.setBadgeBackgroundColor({ color: '#b8402c', tabId }).catch(() => {}); chrome.action.setBadgeText({ text: n ? String(n) : null, tabId }).catch(() => {}); }
+function clearBadge() { chrome.action.setBadgeText({ text: '' }); }
 function fail(e) {
   let m = (e && e.message) || String(e);
   if (/cannot access|chrome:\/\/|cannot be scripted|extensions gallery|Missing host permission|Cannot access contents/i.test(m))
@@ -375,7 +375,7 @@ async function countdown(sec) {
 
 async function start(tab, mode, delay = 0, after = null) {
   if (job) { tell({ t: 'fs.error', message: t('앞의 캡처가 아직 끝나지 않았어요. 끝나면 다시 해 주세요.') }); return; }
-  lastError = ''; waiting = false;
+  lastError = ''; badgeAsk(tab.id, null);
   job = { tabId: tab.id, cancel: false, progress: 0 };
   try {
     if (mode === 'region' || mode === 'element') {
@@ -390,7 +390,7 @@ async function start(tab, mode, delay = 0, after = null) {
     const result = mode === 'visible' ? await captureVisible(tab) : await captureFull(tab);
     await finish(tab, mode, { ...result, after });
   } catch (e) { fail(e); }
-  finally { job = null; if (!lastError && !waiting) clearBadge(); }
+  finally { job = null; if (!lastError) clearBadge(); }
 }
 
 async function captureVisible(tab) {
@@ -470,7 +470,7 @@ async function captureFull(tab) {
 
 async function startRegion(tab, msg) {
   if (job) return;
-  lastError = ''; waiting = false;
+  lastError = ''; badgeAsk(tab.id, null);
   job = { tabId: tab.id, cancel: false, progress: 0 };
   try {
     const opts = await getSettings();
@@ -528,7 +528,7 @@ async function startRegion(tab, msg) {
     const links = viewport ? await linksIn(tab.id, 'view', 'view', R.x, R.y) : await linksIn(tab.id, R.x, R.y);
     await finish(tab, msg.kind, { surf, scale, truncated, pii: find.within(surf.w / scale, surf.maxY / scale), scan: find.state, el: msg.el || null, range, after, links });
   } catch (e) { fail(e); }
-  finally { job = null; if (!lastError && !waiting) clearBadge(); }
+  finally { job = null; if (!lastError) clearBadge(); }
 }
 
 async function finish(tab, mode, { surf, scale, truncated, pii, scan, el, range, after, modal, links }) {
@@ -557,7 +557,7 @@ async function finish(tab, mode, { surf, scale, truncated, pii, scan, el, range,
     if (!why && scan === 'fail') why = 'blind';                         // 개인정보를 확인하지 못한 그림은 묻지 않고 내보내지 않는다
     if (!why && n && !opts.autoRedact) {                                // 먼저 묻는다. 답은 fs.gateDo로 온다(서비스 워커가 잠들어도 되게 그림은 도록에서 다시 읽는다)
       const counts = {}; for (const ty of new Set(pii.map(q => q.t))) counts[ty] = countPII(pii.filter(q => q.t === ty));
-      try { await send(tab.id, { t: 'fs.gate', id, counts }); waiting = true; badgeAsk(n); return; } catch { why = 'ask'; }
+      try { await send(tab.id, { t: 'fs.gate', id, counts }); badgeAsk(tab.id, n); return; } catch { why = 'ask'; }
     }
     if (!why) {
       if (n) cover(canvases[0], pii, scale);

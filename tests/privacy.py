@@ -109,10 +109,12 @@ with sync_playwright() as p:
         tgt.screenshot(path=f'{OUT}/카드.png')
         check('H1 바로 복사: 멈추고 클립보드는 그대로', clip(tgt) is None and not ed and tgt.evaluate("!!document.querySelector('#__takbon_gate')"))
         check('H1 카드 속은 페이지가 못 읽음', tgt.evaluate("document.querySelector('#__takbon_gate').shadowRoot === null"))
+        tabtext = lambda: ctl.evaluate("async u => { const [t] = await chrome.tabs.query({ url: u + '*' }); return chrome.action.getBadgeText({ tabId: t.id }); }", tgt.url); check('아이콘에 몇 곳인지', tabtext().isdigit(), tabtext())
         tgt.keyboard.press('Enter'); tgt.wait_for_timeout(1500)
         im = clip(tgt); r = ink(im) if im else None
         check('H2 「가리고 복사」 → 가려진 그림', r and r[0] == 0 and r[2] > 500, r)
         tgt.screenshot(path=f'{OUT}/카드_복사뒤.png')
+        tgt.wait_for_timeout(1500); check('답하면 아이콘 숫자가 사라짐', tabtext() == '', tabtext())
         check('카드가 사라짐', not tgt.evaluate("!!document.querySelector('#__takbon_gate')"))
         _, ed = shot('', 'visible', 'copy', same=tgt); tgt.keyboard.press('Tab'); tgt.keyboard.press('Enter'); tgt.wait_for_timeout(1500)
         im = clip(tgt); r = ink(im) if im else None; check('H2 「그대로 복사」 → 원본', r and r[0] > 100 and r[2] == 0, r)
@@ -186,6 +188,11 @@ with sync_playwright() as p:
         ed.click('#heldRaw'); ed.wait_for_timeout(1500); ed.click('#tabBtnAi'); ed.wait_for_timeout(1500); ed.click('#sendClip'); ed.wait_for_timeout(500); check('저장을 그대로 했어도 AI에 보낼 때는 다시 묻는다', '한 장씩' in asks(ed), asks(ed))
         ed.close(); tgt.close()
 
+    # ---------- 영어 · 어두운 모드 ----------
+    if run('en'):
+        setting(lang='en', autoRedact=False, format='png'); tgt = ctx.new_page(); tgt.emulate_media(color_scheme='dark'); tgt.goto(f'{SITE}/pii.html'); tgt.wait_for_timeout(600); shot('', 'visible', 'copy', same=tgt); tgt.screenshot(path=f'{OUT}/en_카드.png'); tgt.keyboard.press('Escape'); tgt.close()
+        han = lambda pg, sel: [x for x in pg.evaluate("s => [...document.querySelectorAll(s)].map(e => e.innerText).join('\\n').split('\\n')", sel) if re.search('[가-힣]', x)]
+        tgt, ed = shot('pii.html', 'full'); ed.click('#save'); ed.wait_for_timeout(500); check('H12 영어 편집기(멈춤)에 한글 없음', not han(ed, '#alerts'), han(ed, '#alerts')); ed.screenshot(path=f'{OUT}/en_멈춤.png'); ed.click('#heldGo'); ed.wait_for_timeout(1200); check('H12 가린 뒤 안내도 영어', 'No personal data left' in ed.inner_text('#alerts'), ed.inner_text('#alerts')); ed.close(); tgt.close(); setting(lang='ko')
     # ---------- 찾지 못한 경우 ----------
     if run('fail'):
         ctl.evaluate("""async () => { const m = await import('./db.js'); const c = new OffscreenCanvas(300, 200); c.getContext('2d').fillRect(0, 0, 300, 200); const b = await c.convertToBlob();
