@@ -12,7 +12,8 @@ globalThis.TAKBON_PICK = (want, ui) => {
   return 'en';
 };
 globalThis.TAKBON_SAY = (lang, ko, vars) => {
-  const X = globalThis.TAKBON_TEXT; let s = lang === 'ko' ? ko : X[lang] && X[lang][ko] != null ? X[lang][ko] : X.en && X.en[ko] != null ? X.en[ko] : ko;
+  const X = globalThis.TAKBON_TEXT; if (lang !== 'ko' && vars && +vars.n === 1) { const L = X[lang] || {}, one = L[ko + '#1'] || (L[ko] == null && X.en && X.en[ko + '#1']); if (one) ko += '#1'; }   // 하나일 때 모양이 다른 말은 「문장#1」에 따로 적는다
+  let s = lang === 'ko' ? ko : X[lang] && X[lang][ko] != null ? X[lang][ko] : X.en && X.en[ko] != null ? X.en[ko] : ko;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
   return s;
 };
