@@ -72,7 +72,7 @@ with sync_playwright() as p:
             ed = next((x for x in ctx.pages if x not in before and 'editor.html' in x.url), None)
             if after == 'copy' and not ed and ctl.evaluate("import('./db.js').then(m => m.list()).then(a => a.length)") > n0: ctl.wait_for_timeout(900); ed = next((x for x in ctx.pages if x not in before and 'editor.html' in x.url), None); break
             ctl.wait_for_timeout(200)
-        if ed: ed.wait_for_function("document.body.dataset.ready === '1'"); ed.set_viewport_size({'width': 1440, 'height': 900}); ed.wait_for_timeout(700)
+        if ed: [ed.wait_for_timeout(200) for _ in range(60) if ed.evaluate("document.body.dataset.ready") != '1']; ed.set_viewport_size({'width': 1440, 'height': 900}); ed.wait_for_timeout(700)
         return tgt, ed
     asks = lambda ed: ed.evaluate("() => { const g = document.querySelector('#heldGo'); return g ? g.textContent + ' / ' + document.querySelector('#heldRaw').textContent : ''; }")
     def rec_of(ed): return ctl.evaluate("id => import('./db.js').then(m => m.get(id)).then(r => ({ pii: r.pii, scan: r.scan, w: r.width, h: r.height, scale: r.scale }))", re.search(r'id=([^&]+)', ed.url).group(1))
@@ -161,7 +161,7 @@ with sync_playwright() as p:
         import pymupdf as fitz
         doc = fitz.open(new[0]['f']); uris = [l.get('uri') for pg in doc for l in pg.get_links()]; px = doc[0].get_pixmap(dpi=110); r = ink(Image.frombytes('RGB', (px.width, px.height), px.samples))
         check('H2 「그대로 저장」 → 원본', r[0] > 100, r); check('H10 그대로여도 개인정보 주소 링크는 없음', uris == ['https://example.com/ok'], uris)
-        ed.wait_for_function("!document.querySelector('#save').disabled"); n1 = downloads(); ed.keyboard.press('Control+s'); check('H2 같은 저장은 다시 묻지 않음', len(fresh(n1)) == 1 and not asks(ed)); ed.close(); tgt.close()
+        [ed.wait_for_timeout(200) for _ in range(40) if ed.evaluate("document.querySelector('#save').disabled")]; n1 = downloads(); ed.keyboard.press('Control+s'); check('H2 같은 저장은 다시 묻지 않음', len(fresh(n1)) == 1 and not asks(ed)); ed.close(); tgt.close()
         setting(format='png', autoRedact=True); n0 = downloads(); tgt, ed = shot('pii.html', 'full', 'download'); new = fresh(n0)
         check('H4 자동 가리기 + 바로 저장', len(new) == 1 and ink_path(new[0]['f'])[0] == 0 and not asks(ed), len(new)); ed.close(); tgt.close()
         setting(autoRedact=False, stamp=False); n0 = downloads(); tgt, ed = shot('modal.html', 'full', 'download'); check('H3 개인정보 없는 화면: 바로 저장', len(fresh(n0)) == 1 and not asks(ed)); ed.close(); tgt.close()

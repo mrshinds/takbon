@@ -1,10 +1,11 @@
-"""탁본 3.0 받아들임 시험. 사용: python3 run3.py <확장 폴더> <결과 폴더> [--old <2.x 폴더>]"""
+"""탁본 받아들임 시험(A–F). 사용: python3 tests/acceptance.py <확장 폴더> <결과 폴더> [--old <2.x 폴더>]"""
 import sys, os, shutil, json, time, subprocess, tempfile, re, glob
 from playwright.sync_api import sync_playwright
 
 args = sys.argv[1:]
 EXT_SRC, OUT = args[0], args[1]
 OLD = args[args.index('--old') + 1] if '--old' in args else None
+NEWV = json.load(open(f'{EXT_SRC}/manifest.json'))['version']
 os.makedirs(OUT, exist_ok=True)
 for f in glob.glob(f'{OUT}/*'): os.remove(f) if os.path.isfile(f) else None
 DL = tempfile.mkdtemp(prefix='dl-')
@@ -112,7 +113,7 @@ with sync_playwright() as p:
         check('B1 따라다니는 머리글 한 번', len(rows) == 1, rows[:5])
         # 저장: PDF + 링크 · 자르기 뒤 링크 자리
         ed.click('#fmt button[data-v=pdf]'); ed.wait_for_timeout(200)
-        ed.click('#save'); pdf_path = ''
+        ed.click('#save'); ed.wait_for_timeout(500); ed.click('#heldRaw'); pdf_path = ''   # 3.1: 개인정보가 있어 멈춘다 → 「그대로 저장」
         for i in range(40):
             ed.wait_for_timeout(500)
             pdf_path = ed.evaluate("chrome.downloads.search({ orderBy: ['-startTime'] }).then(a => (a.find(d => d.state === 'complete' && d.mime === 'application/pdf') || {}).filename || '')")
@@ -160,6 +161,7 @@ with sync_playwright() as p:
     # 바로 복사
     ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=SITE)
     tgt, c2, ed, dt = capture(ctx, eid, f'{SITE}/long.html', 'visible', 'copy', after='copy')
+    tgt.wait_for_timeout(600); tgt.keyboard.press('Tab'); tgt.keyboard.press('Enter')   # 3.1: 묻는 카드에서 「그대로 복사」
     tgt.wait_for_timeout(1500)
     clip = tgt.evaluate("""async () => { try { const it = await navigator.clipboard.read(); for (const i of it) for (const ty of i.types) if (ty.startsWith('image/')) { const b = await i.getType(ty); return ty + ' ' + b.size; } return 'no image'; } catch (e) { return 'err ' + e; } }""")
     check('B5 바로 복사 → 클립보드 PNG, 편집기 안 염', clip.startswith('image/png') and not ed, f'{clip} · 편집기 {bool(ed)}')
@@ -207,7 +209,7 @@ with sync_playwright() as p:
             except Exception: pass
         c.wait_for_timeout(1500)
         v = c.evaluate("chrome.runtime.getManifest().version"); s = c.evaluate("chrome.storage.sync.get(null)")
-        check('E3 2.x → 3.0 연동 유지', v == '3.0.0' and s.get('integClaude') is True and s.get('inboxSplit') is True and s.get('afterCapture') == 'ai', f"{v} · integ={s.get('integClaude')} inbox={s.get('inboxSplit')} after={s.get('afterCapture')} where={s.get('claudeWhere')}")
+        check('E3 2.x → 3.x 연동 유지', v == NEWV and s.get('integClaude') is True and s.get('inboxSplit') is True and s.get('afterCapture') == 'ai', f"{v} · integ={s.get('integClaude')} inbox={s.get('inboxSplit')} after={s.get('afterCapture')} where={s.get('claudeWhere')}")
         keep = c.evaluate("chrome.permissions.contains({ origins: ['https://claude.ai/*'] })")
         check('E3 claude.ai 권한이 이어짐', keep, keep)
         check('E3 업데이트 때 안내 탭 안 열림', not any('welcome.html' in pg.url for pg in ctx.pages))
