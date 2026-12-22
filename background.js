@@ -268,16 +268,17 @@ function fail(e) {
  * 한 화면을 찍기 바로 앞뒤에 찾아(shoot의 look) 그 화면이 그려지는 자리로 옮겨 모은다 → 찍힌 그림과 자리가 맞는다.
  * state: ok(다 봤다) · part(너무 커서 일부만) · fail(찾지 못했다) · off(찾기를 껐다). 실패를 「없음」으로 넘기지 않는다 */
 class Finder {
-  constructor(tabId, opts) { this.tabId = tabId; this.skip = opts.piiSkip || []; this.rects = []; this.state = opts.detectPII ? 'ok' : 'off'; }
+  constructor(tabId, opts) { this.tabId = tabId; this.skip = opts.piiSkip || []; this.words = opts.piiWords || []; this.rects = []; this.open = []; this.state = opts.detectPII ? 'ok' : 'off'; }
   /** map: 창 좌표의 자리 → 결과 그림의 자리(CSS px). 그 화면에서 쓰지 않는 자리면 null */
   look(map) {
     if (this.state === 'off') return null;
     return async () => {
       let r = null;
-      try { r = await send(this.tabId, { t: 'fs.scan', skip: this.skip }); } catch { }
+      try { r = await send(this.tabId, { t: 'fs.scan', skip: this.skip, words: this.words }); } catch { }
       if (!r || r.error || !r.rects) { this.state = 'fail'; return; }
       if (r.cut && this.state === 'ok') this.state = 'part';
       for (const q of r.rects) { const m = map(q); if (m) this.add({ t: q.t, ...m, ...(q.c ? { c: 1 } : {}) }); }
+      for (const q of r.open || []) { const m = map(q); if (m) this.addOpen({ k: q.k, ...m }); }
     };
   }
   add(q) {                                             // 앞뒤로 찾은 같은 자리 · 이어진 두 화면에 걸친 같은 글자는 하나로
@@ -292,14 +293,21 @@ class Finder {
     }
     this.rects.push(q);
   }
+  addOpen(q) {                                         // 확인하지 못한 자리: 두 화면에 걸친 한 상자를 잇는다
+    for (const o of this.open) {
+      if (o.k !== q.k || Math.abs(o.x - q.x) > 2 || Math.abs(o.w - q.w) > 2 || Math.min(o.y + o.h, q.y + q.h) - Math.max(o.y, q.y) < -2) continue;
+      const y = Math.min(o.y, q.y); o.h = Math.max(o.y + o.h, q.y + q.h) - y; o.y = y; return;
+    }
+    this.open.push(q);
+  }
   /** 결과 그림에 들어온 것만 */
-  within(W, H) { return this.rects.filter(q => q.x + q.w > 1 && q.y + q.h > 1 && q.x < W - 1 && q.y < H - 1); }
+  within(W, H, list = this.rects) { return list.filter(q => q.x + q.w > 1 && q.y + q.h > 1 && q.x < W - 1 && q.y < H - 1); }
 }
 
 /* ---------- 캡처 실행 ---------- */
 async function inject(tabId) {
   await loadLang();
-  const files = ['lang/pick.js', 'lang/en.js', ...(lang === 'ko' || lang === 'en' ? [] : [`lang/${lang}.js`]), 'pii.js', 'content.js'];
+  const files = ['lang/pick.js', 'lang/en.js', ...(lang === 'ko' || lang === 'en' ? [] : [`lang/${lang}.js`]), 'pii.js', 'label.js', 'content.js'];
   await chrome.scripting.executeScript({ target: { tabId }, files });
   // 확장이 업데이트되면 열려 있던 탭에는 답하지 못하는 옛 스크립트가 남는다 → 치우고 다시 넣는다(새로 고침 없이 캡처되게)
   const hi = await send(tabId, { t: 'fs.hi' }).catch(() => null);
@@ -409,7 +417,7 @@ async function captureVisible(tab) {
   } catch { }
   bmp.close();
   const links = await linksIn(tab.id, 'view', 'view');
-  return { surf, scale, pii: find.within(surf.w / scale, surf.maxY / scale), scan: find.state, links };
+  return { surf, scale, pii: find.within(surf.w / scale, surf.maxY / scale), open: find.within(surf.w / scale, surf.maxY / scale, find.open), scan: find.state, links };
 }
 /** 페이지 링크의 자리(이미지 기준 CSS px). ox·oy = 이미지 왼쪽 위의 문서 좌표 · 'view'면 지금 화면의 왼쪽 위 */
 async function linksIn(tabId, ox, oy, dx = 0, dy = 0) {
@@ -467,7 +475,7 @@ async function captureFull(tab) {
   }
   if (!surf) throw new Error(t('캡처를 그만뒀어요.'));
   const links = modal ? [] : await linksIn(tab.id, 0, 0, clipX, clipY);
-  return { surf, scale, truncated, pii: find.within(surf.w / scale, surf.maxY / scale), scan: find.state, modal, links };
+  return { surf, scale, truncated, pii: find.within(surf.w / scale, surf.maxY / scale), open: find.within(surf.w / scale, surf.maxY / scale, find.open), scan: find.state, modal, links };
 }
 
 async function startRegion(tab, msg) {
@@ -528,12 +536,12 @@ async function startRegion(tab, msg) {
     if (range && (truncated || job.cancel)) range.h = Math.round(surf.maxY / scale);   // 다 찍지 못했으면 실제로 담긴 만큼만
     const after = pickAfter.get(tab.id) || null; pickAfter.delete(tab.id);
     const links = viewport ? await linksIn(tab.id, 'view', 'view', R.x, R.y) : await linksIn(tab.id, R.x, R.y);
-    await finish(tab, msg.kind, { surf, scale, truncated, pii: find.within(surf.w / scale, surf.maxY / scale), scan: find.state, el: msg.el || null, range, after, links });
+    await finish(tab, msg.kind, { surf, scale, truncated, pii: find.within(surf.w / scale, surf.maxY / scale), open: find.within(surf.w / scale, surf.maxY / scale, find.open), scan: find.state, el: msg.el || null, range, after, links });
   } catch (e) { fail(e); }
   finally { job = null; if (!lastError) clearBadge(); }
 }
 
-async function finish(tab, mode, { surf, scale, truncated, pii, scan, el, range, after, modal, links }) {
+async function finish(tab, mode, { surf, scale, truncated, pii, open, scan, el, range, after, modal, links }) {
   let ctx = null;
   try { ctx = await send(tab.id, { t: 'fs.ctx' }); } catch { }
   progress(1, '···');
@@ -548,7 +556,7 @@ async function finish(tab, mode, { surf, scale, truncated, pii, scan, el, range,
   const thumb = await tc.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
 
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  await put({ id, createdAt: Date.now(), url: tab.url || '', title: tab.title || '', mode, width: surf.w, height: surf.maxY, scale, truncated: !!truncated, pii: pii || [], scan: scan || 'fail', ctx, el: el || null, range: range || null, modal: !!modal, links: (links || []).filter(l => l.x + l.w > 0 && l.y + l.h > 0 && l.x < surf.w / scale && l.y < surf.maxY / scale), parts, thumb });
+  await put({ id, createdAt: Date.now(), url: tab.url || '', title: tab.title || '', mode, width: surf.w, height: surf.maxY, scale, truncated: !!truncated, pii: pii || [], open: open || [], scan: scan || 'fail', ctx, el: el || null, range: range || null, modal: !!modal, links: (links || []).filter(l => l.x + l.w > 0 && l.y + l.h > 0 && l.x < surf.w / scale && l.y < surf.maxY / scale), parts, thumb });
   await prune(opts.historyLimit);
   tell({ t: 'fs.done', id });
   let auto = after || opts.afterCapture;

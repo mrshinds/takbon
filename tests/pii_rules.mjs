@@ -45,4 +45,11 @@ const MAKE = { 날짜: () => [day('-'), day('.'), day('. '), day('/') + ' ' + z(
   주문번호: () => [`ORD-${d(3)}-${d(3)}-${d(4)}`, `#${d(10)}`, `${day('').slice(0, 8)}-${d(6)}`, d(10), d(12), `SKU ${d(3)}.${d(3)}`, `A${d(3)}-${d(4)}-${d(4)}`][R(7)], 표: () => Array.from({ length: 6 }, () => d(2 + R(3))).join([' ', '  ', '\n', '\t'][R(4)]), 좌표: () => `+${R(90)}.${d(7)}, -${R(180)}.${d(7)}`, 증가: () => '+' + d(1 + R(8)) };
 for (const [k, f] of Object.entries(MAKE)) for (let i = 0; i < 3000; i++) { const s = f(); ok(!find(s).some(r => r[0] === 'phone' && !/^\(?0/.test(s.slice(r[1]))), '지어낸', k, s); }
 const t0 = performance.now(); find('a'.repeat(4e5) + ' ' + '1-'.repeat(2e5) + '1 '.repeat(2e5) + '+44 '.repeat(5e4) + '+'.repeat(1e5) + '415-'.repeat(5e4)); ok(performance.now() - t0 < 500, '큰 글 시간', performance.now() - t0);
+/* ---------- 내 단어 ---------- */
+const W = globalThis.TAKBON_PII; W.setWords(['Kim', '한결 상사', '홍길동', 'Project Hanji', 'a.b*c', '가', ' ', '한결']);
+for (const [s, want] of [['Kim called', 'Kim'], ['KIM', 'KIM'], ['Kimchi', ''], ['akim', ''], ['kim님', 'kim'], ['홍길동에게', '홍길동'], ['한결상사 귀중', '한결상사'], ['한결  상사', '한결  상사'], ['한결같이', '한결'], ['project  hanji v2', 'project  hanji'], ['projecthanji', 'projecthanji'], ['a.b*c', 'a.b*c'], ['axbbc', ''], ['가나다', '']]) {
+  const h = find(s).filter(r => r[0] === 'word').map(r => s.slice(r[1], r[2])).join('|'); ok(h === want, '내 단어', s, h); }
+ok(find('kim@example.com').map(r => r[0]).join() === 'email', '이메일 속 단어는 이메일로'); ok(find('Kim 010-1234-5678').length === 2, '단어와 번호 함께');
+ok(mask('홍길동 상담 Kim') === '••• 상담 •••', '글에서 가리기', mask('홍길동 상담 Kim')); ok(!find('Kim', ['word']).length, '단어 빼기');
+W.setWords([]); ok(!find('Kim 홍길동').length, '단어를 지우면 찾지 않음');
 console.log(`${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);

@@ -332,7 +332,7 @@ async function applyCrop() {
 $('#cropOk').onclick = applyCrop; $('#cropNo').onclick = () => setTool('pan');
 
 /* ---------- 알림: 잘린 캡처 · 개인정보 ---------- */
-const PII_NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰' };
+const PII_NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰', name: '이름', address: '주소지', word: '내 단어' };
 function piiPending() { return parts.length && state().pii ? state().pii.filter(r => !piiOff.has(r.t)) : []; }
 function allPending() { return parts.reduce((n, p) => n + countPII((p.states[p.idx].pii || []).filter(r => !piiOff.has(r.t))), 0); }
 async function comeBack() {                          // 편집기 탭과 그 창을 앞으로
@@ -1111,7 +1111,7 @@ function empty(msg, sub) {
 }
 async function init() {
   const q = new URLSearchParams(location.search);
-  settings = await getSettings();
+  settings = await getSettings(); globalThis.TAKBON_PII.setWords(settings.piiWords);
   integ = !!settings.integClaude && await chrome.permissions.contains({ origins: ['https://claude.ai/*'] }).catch(() => false);
   meTab = await chrome.tabs.getCurrent().catch(() => null);
   rec = await get(q.get('id')).catch(() => null);

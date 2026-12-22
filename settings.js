@@ -40,7 +40,8 @@ export async function getSettings() {
   if (s.afterCapture === 'claude') s.afterCapture = 'ai';
   if (s.panelTab === 'claude') s.panelTab = 'ai';
   if (s.claudeTier && !s.claudeEdge) s.claudeEdge = s.claudeTier === 'std' ? '1568' : '2000';
-  const out = { ...DEFAULTS, ...s };
+  const { piiWords = [] } = await chrome.storage.local.get('piiWords').catch(() => ({}));   // 내 단어는 크롬 동기화로 나가지 않게 이 컴퓨터에만 둔다
+  const out = { ...DEFAULTS, ...s, piiWords };
   return out;
 }
 /** 몇 곳인지: 한 번호가 여러 줄 · 여러 칸에 걸쳤으면 한 곳으로 센다(c = 이어진 자리) */

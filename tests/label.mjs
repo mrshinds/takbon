@@ -1,0 +1,21 @@
+/* 이름 · 주소 칸 규칙 시험(label.js). 사용: node tests/label.mjs — 값은 모두 지어낸 것이다 */
+import '../pii.js'; import '../label.js';
+const L = globalThis.TAKBON_LABEL; let n = 0, bad = 0;
+const ok = (c, m) => { n++; if (!c) { bad++; console.log('실패 ' + m); } };
+for (const s of ['성명', '고객명', '고객 이름', ' 받는 분 * ', '예금주:', '성명 (필수)', '주문자명 ▲', 'Full Name', 'CUSTOMER NAME', 'Recipient *', '받는분']) ok(L.of(s)?.t === 'name' && L.of(s).sure, '이름표 ' + s);
+for (const s of ['이름', 'Name', '담당자', '작성자', 'Customer']) ok(L.of(s)?.t === 'name' && !L.of(s).sure, '약한 이름표 ' + s);
+for (const s of ['주소', '배송지', 'Shipping address', '상세주소', 'Address Line 2']) ok(L.of(s)?.t === 'address', '주소 이름표 ' + s);
+for (const s of ['상품명', '상품 이름', '제품명', '파일명', '파일 이름', '메뉴명', '프로젝트 이름', '회사명', '부서', '부서명', '매장명', '대표자', '대표이사', '웹 주소', 'IP 주소', '사업장 주소', '본점 소재지', 'Product name', 'File name', 'Username', 'User name', 'Company', 'Company name', 'Web address', 'IP address', 'MAC address', 'Item', 'Title', '이름순', '이름으로 검색', '주소 복사', '가', '']) ok(!['name', 'address'].includes(L.of(s)?.t), '이름표가 아님 ' + s);
+for (const s of ['연락처', 'Phone', '이메일', 'Email']) ok(L.of(s)?.t === 'pair', '짝 ' + s);
+const N = (s, sure, want) => { const k = L.name(s, sure); ok((k ? s.slice(0, k) : '') === want, `이름 값 ${s} (${sure ? '확실' : '약함'}) → ${s.slice(0, k)}`); };
+for (const s of ['홍길동', '한가람', '남궁솔', '이솔', 'Garam Han', 'Kim, Garam', 'Dr. Jane Doe', "Mary O'Neil", 'garam han', '山田 太郎', 'Nguyễn Văn An', 'Müller', '한 가람', '사토 유키']) N(s, true, s);
+N('홍길동님', true, '홍길동'); N('이솔님', false, '이솔'); N('이솔', 'col', '이솔'); N('이솔', false, ''); N('홍길동 (VIP)', true, '홍길동'); N('홍길동 외 2명', true, '홍길동'); N('홍길동 010-1234-5678', true, '홍길동'); N('홍길동 / 과장', true, '홍길동');
+for (const s of ['—', '-', '', '없음', 'N/A', '(주)한결상사', '한결상사 주식회사', '홍*동', '12', '38,000원', 'garam@example.com', '고객명', '연락처', '전체', 'Acme Inc.', '영업1팀', '한빛은행', 'report.pdf']) N(s, true, '');
+for (const s of ['홍길동', '남궁솔', 'Garam Han']) N(s, false, s);
+for (const s of ['송연먹 세트', '문진', '벼루', '화선지 두루마리', '세종문구', '세필 붓', '디자인팀', 'admin', 'README.md', 'index.html', 'Paperweight', 'main', '한지', '아메리카노', '환경 설정']) N(s, false, '');
+for (const s of ['서울특별시 종로구 세종대로 1길 23', '서울시 중구 가람로 12, 101동 1203호', '경기도 가람시 한빛면 솔길 5-3', '101동 1203호', '가람빌라 302호', '부산 해운대구 솔바람길 7', '742 Evergreen Terrace, Springfield', '10 Example Street, London', 'Apt 4B', 'PO Box 123', '1-2-3 Example, Chiyoda-ku, Tokyo']) ok(L.address(s), '주소 값 ' + s);
+for (const s of ['https://example.com/a1', 'www.example.com', '192.168.0.10', 'garam@example.com', '—', '없음', '0x52908400098527886E0F7030069857D2E4169EE7', '00:1A:2B:3C:4D:5E', '배송 준비 중', '당일 배송', '12,000원', '3 items', '미입력', '방문 수령', 'Same as billing', '무료 배송']) ok(!L.address(s), '주소가 아님 ' + s);
+const I = (s, want) => { const g = L.inline(s).map(r => s.slice(r[1], r[2])); ok(g.join('|') === want, `이어 적은 글 「${s}」 → ${g.join('|')}`); };
+I('이름: 홍길동 / 연락처: 010-1234-5678', '홍길동'); I('성명 : 한가람님', '한가람'); I('예금주: 남궁솔 (가람은행)', '남궁솔'); I('주소: 서울시 종로구 솔길 12, 101동 3호', '서울시 종로구 솔길 12, 101동 3호'); I('Name: Garam Han, Phone: +1 415 555 0132', 'Garam Han'); I('Ship to: 10 Example Street, London', '10 Example Street, London');
+for (const s of ['상품 이름: 홍길동전', '이름: 송연먹 세트', '파일 이름: 보고서.pdf', '주소: https://example.com', 'name: main', 'File name: Garam Han', 'IP 주소: 서울시 종로구 1', '담당: 고객센터', 'export const name: string = 1', '작성자: 관리자']) I(s, '');
+console.log(`${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);

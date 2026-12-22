@@ -215,6 +215,7 @@
  "(제목 없음)": "(Untitled)",
  "아주 길어서 나눠 담은 {n}번째 부분": "Part {n} of a very long capture",
  "주소": "URL",
+ "이름": "Name", "주소지": "Address", "내 단어": "My words",
  "방식": "Mode",
  "열린 모달만": "open dialog only",
  "크기": "Size",

@@ -85,7 +85,7 @@ with sync_playwright() as p:
         for name, url, mode, kw in [('전체 페이지', 'pii.html', 'full', {}), ('안쪽 스크롤', 'inner.html', 'full', {}), ('모달', 'modalpii.html', 'full', {}),
                                     ('범위(스크롤)', 'pii.html', 'region', {'region': [('click', 400, 90), ('wheel', 700), ('click', 400, 700)]}),
                                     ('범위(한 화면)', 'pii.html', 'region', {'region': [('click', 400, 120), ('click', 400, 420)]}),
-                                    ('스크롤된 화면', 'pii.html', 'visible', {'scroll': 260}), ('안쪽 스크롤된 화면', 'inner.html', 'visible', {}), ('해외 전화번호', 'world.html', 'full', {})]:
+                                    ('스크롤된 화면', 'pii.html', 'visible', {'scroll': 260}), ('안쪽 스크롤된 화면', 'inner.html', 'visible', {}), ('해외 전화번호', 'world.html', 'full', {}), ('이름 · 주소 칸', 'names.html', 'full', {}), ('이름이 아닌 칸', 'notnames.html', 'full', {})]:
             tgt, ed = shot(url, mode, **kw)
             if not ed: check(f'H9 {name}', False, '편집기 안 열림'); tgt.close(); continue
             rec = rec_of(ed); n = {}
@@ -101,6 +101,27 @@ with sync_playwright() as p:
                 want = {'phone', 'email', 'rrn', 'card', 'account', 'passport', 'ip'}
                 check('H7 종류를 모두 찾음', want <= set(n), n)
             ed.close(); tgt.close()
+
+    # ---------- 3.4: 내 단어 · 확인하지 못한 자리 ----------
+    if run('gap'):
+        setting(format='png', afterCapture='editor')
+        ctl.evaluate("chrome.storage.local.set({ piiWords: ['가람 프로젝트', 'Hanji'] })")
+        for name, url, mode in [('내 단어', 'words.html', 'full'), ('확인 못 한 자리', 'gaps.html', 'full'), ('확인 못 한 자리 없음', 'orders.html', 'visible')]:
+            tgt, ed = shot(url, mode)
+            r = ctl.evaluate("import('./db.js').then(m => m.list()).then(a => ({ pii: a[0].pii, open: a[0].open, w: a[0].width, h: a[0].height, scale: a[0].scale }))")
+            if name == '내 단어':
+                get = lambda: Image.open(io.BytesIO(__import__('base64').b64decode(ed.evaluate("base.toDataURL('image/png').split(',')[1]"))))
+                a = ink(get()); ed.click('#piiRedact'); ed.wait_for_timeout(300); b = ink(get()); get().save(f'{OUT}/내단어_가림.png')
+                check('K10 내 단어: 모두 가리고 다른 글자는 그대로', a[0] > 100 and b[0] == 0 and a[1] == b[1], f'{a} → {b}')
+                check('K11 내 단어: 동기화 저장소에 없음', ctl.evaluate("chrome.storage.sync.get(null).then(o => !JSON.stringify(o).includes('가람'))"))
+                check('K11 파일 이름에서도 가림', '가람' not in ed.evaluate("document.querySelector('#fname, [name=fname], input[type=text]').value"), ed.evaluate("document.querySelector('#fname, [name=fname], input[type=text]').value"))
+            elif url == 'gaps.html':
+                k = [(q['k'], round(q['x']), round(q['y']), round(q['w']), round(q['h'])) for q in r['open']]; ed.screenshot(path=f'{OUT}/확인못한자리.png')
+                check('K1 다른 사이트 삽입 화면 1곳(작은 틀 · 숨은 틀 · 같은 사이트는 빼고)', [q[0] for q in k].count('frame') == 1, k)
+                check('K2 큰 이미지 · 그림판(작은 그림은 빼고, 화면에 걸쳐도 한 곳)', [q[0] for q in k].count('image') == 2 and any(q[4] > 1500 for q in k), k)
+            else: check('K2 이미지가 없는 페이지에는 없음', r['open'] == [], r['open'])
+            ed and ed.close(); tgt.close()
+        ctl.evaluate("chrome.storage.local.remove('piiWords')")
 
     # ---------- 바로 복사 ----------
     if run('copy'):

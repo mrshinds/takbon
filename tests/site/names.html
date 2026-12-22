@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>신청 현황</title>
+<!-- 이름 · 주소 칸 시험. 가려야 하는 글자는 자홍색(#f0f), 두어야 하는 글자는 청록색(#0aa). 모두 지어낸 값이다 -->
+<style>body{margin:0;font:16px/1.8 sans-serif;background:#fff;color:#333}.y,.y *{color:#f0f}.n{color:#0aa}main{max-width:860px;margin:0 auto;padding:24px}td,th{padding:4px 14px 4px 0;text-align:left}input,textarea{font:16px sans-serif;color:#f0f;width:300px}input.n{color:#0aa}.g>div{display:grid;grid-template-columns:140px 1fr 1fr}.f>div{display:flex;gap:16px}.f span:first-child{width:120px}.gap{height:800px}dt{float:left;width:120px}h2{font-size:16px;margin:18px 0 0}</style></head><body><main>
+<h2>표 머리글</h2>
+<table><thead><tr><th>번호<th>이름<th>연락처<th>상품<th>배송지</thead><tbody>
+<tr><td class="n">1042<td class="y">한가람<td class="y">010-2000-1000<td class="n">송연먹 세트<td class="y">서울시 종로구 솔길 12, 101동 1203호
+<tr><td class="n">1041<td><span class="y">이솔</span>님<td class="y">010-2737-4571<td class="n">화선지 두루마리<td class="n">방문 수령
+<tr><td class="n">1040<td class="n">—<td class="y">010-3474-8142<td class="n">문진<td class="y">경기도 가람시 한빛면 솔바람길 5-3</table>
+<h2>합친 칸이 있는 표</h2>
+<table><tr><th rowspan="2">구분<th colspan="2">고객명<th>금액<tr><th>국문<th>영문<th>원<tr><td rowspan="2" class="n">신규<td class="y">남궁솔<td class="y">Sol Namgung<td class="n">12,000<tr><td class="y">최하늘<td class="y">Haneul Choi<td class="n">9,000</table>
+<h2>th 없이 적은 머리글</h2>
+<table><tr><td>성명<td>생년월일<td>부서<tr><td class="y">정다온<td class="n">1990.01.01<td class="n">디자인팀<tr><td class="y">문이든<td class="n">1988.05.05<td class="n">기획팀</table>
+<h2>이름표 + 값</h2>
+<table><tr><th>예금주<td class="y">한가람<th>은행<td class="n">가람은행<tr><td>받는 분<td class="y">윤슬아<td>배송 메모<td class="n">문 앞에 두세요</table>
+<dl><dt>담당자</dt><dd class="y">서하늘</dd><dt>이메일</dt><dd class="y">haneul@example.com</dd><dt>등급</dt><dd class="n">우수</dd></dl>
+<div class="f"><div><span>주문자</span><span class="y">오세람</span></div><div><span>주소</span><span class="y">부산시 해운대구 솔바람로 7<br>가람빌라 302호</span></div><div><span>상태</span><span class="n">배송 준비 중</span></div></div>
+<div role="grid" class="g"><div role="row"><span role="columnheader">Customer name</span><span role="columnheader">Plan</span><span role="columnheader">Shipping address</span></div><div role="row"><span role="gridcell" class="y">Garam Han</span><span role="gridcell" class="n">Team Plan</span><span role="gridcell" class="y">10 Example Street, London</span></div><div role="row"><span role="gridcell" class="y">Mary O'Neil</span><span role="gridcell" class="n">Free</span><span role="gridcell" class="n">Same as billing</span></div></div>
+<h2>이어 적은 글</h2>
+<p>이름: <span class="y">한가람</span> / 연락처: <span class="y">010-2000-1000</span></p>
+<p><b>성명</b> : <span class="y">한가람</span>님, 예금주: <span class="y">윤슬아</span> (<span class="n">가람은행</span>)</p>
+<p>Recipient: <span class="y">Garam Han</span></p><p>배송지: <span class="y">서울시 중구 솔길 3, 2층</span></p>
+<h2>입력칸</h2>
+<form><p><label for="a">이름 (필수)</label> <input id="a" value="한가람"></p><p><label>휴대폰 <input value="010-2000-1000"></label></p><p><input placeholder="상세 주소" value="101동 1203호"></p><p><input autocomplete="shipping name" value="Garam Han"></p><p><input aria-label="상품명" class="n" value="송연먹 세트"></p><p><textarea aria-label="Address">10 Example Street
+London</textarea></p></form>
+<div class="gap"></div>
+<table><thead><tr><th>수취인<th>수량<tbody><tr><td class="y">강마루<td class="n">3</table>
+</main></body></html>
