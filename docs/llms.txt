@@ -1,14 +1,14 @@
 # takbon (탁본)
 
-> A free Chrome extension that looks for text that seems to be personal data before you save, copy or send a screenshot to an AI chat, and hides it in one click. Version 3.2.0, MIT license, by mrshinds. 한국어: 캡처를 저장하거나 복사하거나 AI 채팅에 보내기 전에 전화번호 · 이메일 · 계좌번호처럼 개인정보로 보이는 글자를 찾아 알려 주고 한 번에 가리는 무료 크롬 확장 프로그램입니다.
+> A free Chrome extension that looks for text that seems to be personal data before you save, copy or send a screenshot to an AI chat, and hides it in one click. Version 3.3.0, MIT license, by mrshinds. 한국어: 캡처를 저장하거나 복사하거나 AI 채팅에 보내기 전에 전화번호 · 이메일 · 계좌번호처럼 개인정보로 보이는 글자를 찾아 알려 주고 한 번에 가리는 무료 크롬 확장 프로그램입니다.
 
-takbon does not use a server, an account or analytics. Detection is pattern based and runs on the user's computer. It can miss things, and it does not detect names, postal addresses, text inside images, or embeds from other sites. Phone, resident ID and passport formats are Korean only.
+takbon does not use a server, an account or analytics. Detection is pattern based and runs on the user's computer. It can miss things, and it does not detect names, postal addresses, text inside images, or embeds from other sites. Phone numbers are found in Korean, US and Canadian formats and, for other countries, when written with + and a country code. Resident ID and passport formats are Korean only.
 
 ## Finds
 
 - Emails, IP addresses, API keys and tokens: In any language
 - Card numbers and account numbers: Dates are left alone
-- Phone numbers in Korean formats: 010-…, local numbers and +82
+- Phone numbers: US, Canadian and Korean formats, and any number written with + and a country code
 - Korean resident ID and passport numbers: Other countries’ ID formats are not covered yet
 
 ## Captures
@@ -26,7 +26,7 @@ takbon does not use a server, an account or analytics. Detection is pattern base
 - How do I redact a screenshot before pasting it into ChatGPT or Claude? Capture the page with takbon and copy it from “Send to AI” in the editor. If something still looks like personal data, takbon stops and asks before you copy.
 - Why does text get blurry when I paste a long screenshot into ChatGPT? AI chats shrink tall images before reading them. takbon splits the image between lines of text so the letters keep their size.
 - Why solid black instead of blur? Blurred or pixelated text can sometimes be recovered. A solid cover leaves nothing of the original letters. Pixelate is still there as a tool.
-- Does it work outside Korea? Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone and ID formats are Korean for now.
+- Does it work outside Korea? Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone numbers are found in US, Canadian and Korean formats, and anywhere when written with + and a country code. ID formats are Korean for now.
 - Is it free? Yes. It is a personal open-source project under the MIT license, and anyone can read the code on GitHub.
 - Which browsers does it support? It is tested on Chrome. Chrome does not allow extensions to capture its settings pages, the Chrome Web Store or the new tab page.
 

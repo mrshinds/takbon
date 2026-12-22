@@ -85,7 +85,7 @@ with sync_playwright() as p:
         for name, url, mode, kw in [('전체 페이지', 'pii.html', 'full', {}), ('안쪽 스크롤', 'inner.html', 'full', {}), ('모달', 'modalpii.html', 'full', {}),
                                     ('범위(스크롤)', 'pii.html', 'region', {'region': [('click', 400, 90), ('wheel', 700), ('click', 400, 700)]}),
                                     ('범위(한 화면)', 'pii.html', 'region', {'region': [('click', 400, 120), ('click', 400, 420)]}),
-                                    ('스크롤된 화면', 'pii.html', 'visible', {'scroll': 260}), ('안쪽 스크롤된 화면', 'inner.html', 'visible', {})]:
+                                    ('스크롤된 화면', 'pii.html', 'visible', {'scroll': 260}), ('안쪽 스크롤된 화면', 'inner.html', 'visible', {}), ('해외 전화번호', 'world.html', 'full', {})]:
             tgt, ed = shot(url, mode, **kw)
             if not ed: check(f'H9 {name}', False, '편집기 안 열림'); tgt.close(); continue
             rec = rec_of(ed); n = {}

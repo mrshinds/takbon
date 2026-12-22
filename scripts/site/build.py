@@ -17,7 +17,7 @@ KO = dict(lang='ko', locale='ko_KR', url=SITE, r='', other='en/', other_lang='en
  try_h='글을 붙여 넣으면 어디를 찾는지 볼 수 있습니다', try_p='확장 프로그램이 쓰는 규칙을 이 페이지에도 그대로 넣었습니다. 아래 글을 고치거나 다른 글을 붙여 넣어 보세요. 입력한 글은 이 페이지 밖으로 나가지 않습니다.', try_label='개인정보를 찾아볼 글',
  sample='연우 문방 주문 1042 (2026-12-22)\n받는 분: 한가람 010-2000-1000\n이메일: garam10@example.com\n환불 계좌: 110-200-100000\n배송지: 솔빛시 먹골로 12, 3층\n결제 금액: 38,000원', hide='모두 가리기', copy='가린 글 복사',
  yes_h='찾는 것', no_h='찾지 못하는 것', no_p='글자의 모양을 보고 찾으므로 놓치거나 잘못 찾을 수 있습니다. 중요한 캡처는 내보내기 전에 한 번 더 확인해 주세요.',
- yes=[('전화번호 · 이메일', '휴대전화와 국내 유선전화, +82로 시작하는 번호'), ('주민등록번호 · 여권번호', '외국인등록번호도 함께 찾습니다'), ('카드번호 · 계좌번호', '날짜와 사업자등록번호는 뺍니다'), ('IP 주소 · API 키 · 토큰', '개발 화면을 캡처할 때')],
+ yes=[('전화번호 · 이메일', '국내 전화와 미국 · 캐나다 번호, +국가번호로 시작하는 해외 번호'), ('주민등록번호 · 여권번호', '외국인등록번호도 함께 찾습니다'), ('카드번호 · 계좌번호', '날짜와 사업자등록번호는 뺍니다'), ('IP 주소 · API 키 · 토큰', '개발 화면을 캡처할 때')],
  no=[('이름과 주소', '위의 글에서도 가려지지 않습니다'), ('이미지 속 글자', '사진이나 스캔한 문서'), ('다른 사이트의 삽입 화면', '페이지 속에 따로 뜨는 외부 화면')],
  ai_h='AI에 보여 주기 전에 한 번 거릅니다', ai=['AI가 화면을 직접 보는 도구는 편리하지만 화면에 있는 것을 모두 봅니다. 탁본을 쓰면 사람이 먼저 확인하고, 보여 줄 것만 골라서 넘길 수 있습니다.', 'ChatGPT · Claude · Gemini 같은 AI 채팅은 긴 이미지를 줄여서 읽기 때문에 글자가 뭉개집니다. 탁본은 글자가 없는 줄을 찾아 한 변 2000px 이하 조각으로 나눕니다. 한 장씩 복사하거나 폴더로 내보내면 됩니다.', 'PC용 Claude 앱을 쓴다면 연결 기능을 켜고 채팅에 「탁본 봐」라고 입력하면 됩니다. 연결 프로그램은 편집기에서 내보낸 캡처만 읽습니다.'],
  ai_alt='탁본 편집기에서 연락처와 이메일, 계좌번호를 가린 긴 주문 목록을 조각 세 장으로 나눈 화면', ai_cap='주문 96건이 담긴 긴 페이지를 가린 뒤 세 장으로 나눈 모습입니다.',
@@ -43,9 +43,9 @@ EN = dict(lang='en', locale='en_US', url=SITE + 'en/', r='../', other='../', oth
  why_h='A screenshot often shows more than you meant to share', why='Captures made at work tend to carry someone else’s contact details or account number along with them. Before you save, copy or send a capture to an AI chat, takbon pauses and shows you where the text that looks like personal data is.',
  video_alt='A 15-second video: takbon captures an orders page, hides the 61 spots it found in one click, and saves the image', video_note='15 seconds, no sound. The shop, orders and contacts on screen are made up.',
  try_h='Paste some text to see what it finds', try_p='This page runs the same rules as the extension. Edit the text below or paste your own. What you type stays on this page.', try_label='Text to check for personal data',
- sample='Yeonwoo Paper, order 1042 (2026-12-22)\nShip to: Garam Han, +82 10-2000-1000\nEmail: garam10@example.com\nRefund account: 110-200-100000\nAddress: 12 Meokgol-ro, 3F, Solbit\nServer: 203.0.113.24', hide='Hide all', copy='Copy redacted text',
+ sample='Yeonwoo Paper, order 1042 (2026-12-22)\nShip to: Garam Han, (415) 555-0132\nEmail: garam10@example.com\nRefund account: 110-200-100000\nAddress: 12 Meokgol-ro, 3F, Solbit\nServer: 203.0.113.24', hide='Hide all', copy='Copy redacted text',
  yes_h='What it finds', no_h='What it misses', no_p='It works by pattern, so it can miss things or flag the wrong text. Look over important captures before you share them.',
- yes=[('Emails, IP addresses, API keys and tokens', 'In any language'), ('Card numbers and account numbers', 'Dates are left alone'), ('Phone numbers in Korean formats', '010-…, local numbers and +82'), ('Korean resident ID and passport numbers', 'Other countries’ ID formats are not covered yet')],
+ yes=[('Emails, IP addresses, API keys and tokens', 'In any language'), ('Card numbers and account numbers', 'Dates are left alone'), ('Phone numbers', 'US, Canadian and Korean formats, and any number written with + and a country code'), ('Korean resident ID and passport numbers', 'Other countries’ ID formats are not covered yet')],
  no=[('Names and postal addresses', 'They stay visible in the text on this page too'), ('Text inside images', 'Photos and scanned documents'), ('Embeds from other sites', 'Frames loaded from another domain')],
  ai_h='Check it yourself before you show it to AI', ai=['Tools that let AI look at your screen are handy, but they see everything on it. With takbon a person checks first and hands over only what should be seen.', 'AI chats such as ChatGPT, Claude and Gemini shrink tall images, so the text blurs. takbon finds rows without text and splits the capture into pieces of at most 2000 px per side. Copy them one by one or export them to a folder.', 'If you use the Claude desktop app, turn on the integration and type “look at my takbon capture” in a chat. The connector reads only the captures you exported from the editor.'],
  ai_alt='The takbon editor splitting a long orders list into three images, with phones, emails and account numbers hidden', ai_cap='A page with 96 orders, hidden and split into three images.',
@@ -58,7 +58,7 @@ EN = dict(lang='en', locale='en_US', url=SITE + 'en/', r='../', other='../', oth
   ('How do I redact a screenshot before pasting it into ChatGPT or Claude?', 'Capture the page with takbon and copy it from “Send to AI” in the editor. If something still looks like personal data, takbon stops and asks before you copy.'),
   ('Why does text get blurry when I paste a long screenshot into ChatGPT?', 'AI chats shrink tall images before reading them. takbon splits the image between lines of text so the letters keep their size.'),
   ('Why solid black instead of blur?', 'Blurred or pixelated text can sometimes be recovered. A solid cover leaves nothing of the original letters. Pixelate is still there as a tool.'),
-  ('Does it work outside Korea?', 'Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone and ID formats are Korean for now.'),
+  ('Does it work outside Korea?', 'Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone numbers are found in US, Canadian and Korean formats, and anywhere when written with + and a country code. ID formats are Korean for now.'),
   ('Is it free?', 'Yes. It is a personal open-source project under the MIT license, and anyone can read the code on GitHub.'),
   ('Which browsers does it support?', 'It is tested on Chrome. Chrome does not allow extensions to capture its settings pages, the Chrome Web Store or the new tab page.')],
  end_h='Takbon is the Korean word for a stone rubbing', end_p='It lifts a web page onto one sheet and keeps other people’s details under the ink.',
@@ -90,7 +90,7 @@ def llms():
 
 > {n['desc']} Version {VER}, MIT license, by mrshinds. 한국어: {k['desc']}
 
-takbon does not use a server, an account or analytics. Detection is pattern based and runs on the user's computer. It can miss things, and it does not detect names, postal addresses, text inside images, or embeds from other sites. Phone, resident ID and passport formats are Korean only.
+takbon does not use a server, an account or analytics. Detection is pattern based and runs on the user's computer. It can miss things, and it does not detect names, postal addresses, text inside images, or embeds from other sites. Phone numbers are found in Korean, US and Canadian formats and, for other countries, when written with + and a country code. Resident ID and passport formats are Korean only.
 
 ## Finds
 

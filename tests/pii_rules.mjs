@@ -28,5 +28,21 @@ for (const s of NO) ok(!find(s).length, '잘못 찾음', s, find(s).map(r => [r[
 ok(!find('010-1234-5678', ['phone']).length, '뺀 종류'); ok(mask('2026-12-19 10:11') === '2026-12-19 10:11', '날짜는 그대로');
 ok(!/kim|1234/.test(mask('https://a.com/u?email=kim%40ex.com&token=abc1234 010-1234-5678')), '글 가리기');
 for (const [u, want] of [['mailto:hi@example.com', true], ['https://a.com/?e=k%40x.com', true], ['https://a.com/?access_token=x', true], ['https://github.com/a/commit/' + 'a1'.repeat(20), false], ['https://shop.com/p?code=123', false]]) ok(inUrl(u) === want, '주소', u);
-const t0 = performance.now(); find('a'.repeat(4e5) + ' ' + '1-'.repeat(2e5) + '1 '.repeat(2e5)); ok(performance.now() - t0 < 500, '큰 글 시간', performance.now() - t0);
+/* ---------- 해외 전화번호 ---------- */
+const left = (s, a, len, type) => { const h = find(s).filter(r => !type || r[0] === type); let l = ''; for (let i = a; i < a + len; i++) if (/\d/.test(s[i]) && !h.some(r => i >= r[1] && i < r[2])) l += s[i]; return l; };
+/* 나라별 예시 번호(libphonenumber · Apache-2.0)를 다섯 가지 꼴로. 번호가 4–5자리인 섬 지역은 띄지 않으면 다른 수와 구별할 수 없어 찾지 않는다 */
+const WORLD = JSON.parse((await import('node:fs')).readFileSync(new URL('./phones.json', import.meta.url), 'utf8')), TINY = ['TA', 'TK'], GLUED = ['AC', 'CK', 'FK', 'SH'];
+for (const [c, p] of Object.entries(WORLD)) if (!TINY.includes(c)) for (const [k, v] of Object.entries({ 띄움: p, 붙임: p.replace(/[^\d+]/g, ''), 하이픈: p.replace(/ /g, '-'), 점: p.replace(/[ -]/g, '.'), 괄호: p.replace(/^(\+\d+) (\d+)/, '$1 ($2)') }))
+  if (k !== '붙임' || !GLUED.includes(c)) for (const [a, b] of [['', ''], ['Tel: ', ''], ['전화 ', '입니다'], ['call ', ' 2026-12-22'], ['(', ')'], ['', ' 12'], ['No.7 ', ' ext. 12']]) ok(!left(a + v + b, a.length, v.length, 'phone'), '나라별', c, k, a + v + b);
+for (const v of ['(415) 555-0132', '(415)555-0132', '415-555-0132', '415.555.0132', '1-800-555-0199', '1 (415) 555-0132', '+1 415 555 0132', '+14155550132', '+1-415-555-0132', '+1 (415) 555-0132', '+44 (0)20 7946 0958', '+44 020 7946 0958', '+44.2079460958', '+49 (0) 30 1234567', '＋81 90-1234-5678'])
+  for (const [a, b] of [['', ''], ['Phone: ', ', '], ['12 ', ' 34'], ['2026-12-22 ', ' 2026-12-22'], ['(', ')']]) ok(!left(a + v + b, a.length, v.length, 'phone'), '해외', a + v + b);
+for (const s of ['Tel 415 555 0132', 'phone number: 415 555 0132', '연락처 415 555 0132']) ok(!left(s, s.indexOf('415'), 12, 'phone'), '앞말이 있는 번호', s);
+/* 날짜 · 주문번호 · 금액 · 좌표 · 표의 숫자를 전화번호로 잡지 않는다 */
+for (const s of ['+30 2026-12-22', '+82 2026.12.22', 'UTC+9 2026-12-22 10:11', '2026-12-22T10:11:00+09:00', 'GMT+0900', '+123,456,789원', '+441234567890원', '+3521234', '+12.34%', '조회수 +95000000', '+35236450.6', '+63.25138759j', '+40.7127753, -74.0059728', 'ORD-415-555-0132A', 'SKU 415.555', '415 555 0132', '312 245 2026', '234\n567\n8901', '4155550132', '978-415-555-012-3', '911-234-56', '+1 2026-12-22 10:11', '1,415,555,0132', '#4155550132', 'x+4412345678'])
+  ok(!find(s).some(r => r[0] === 'phone'), '전화번호로 잘못 찾음', s);
+let seed = 11; const R = n => (seed = seed * 48271 % 2147483647) % n, d = n => Array.from({ length: n }, () => R(10)).join(''), z = n => String(n).padStart(2, '0'), day = s => [1990 + R(45), z(1 + R(12)), z(1 + R(28))].join(s), won = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+const MAKE = { 날짜: () => [day('-'), day('.'), day('. '), day('/') + ' ' + z(R(24)) + ':' + z(R(60)), 'UTC+9 ' + day('-'), `+${1 + R(99)} ${day('-')}`, `+${1 + R(999)} ${day('.')}`][R(7)], 금액: () => [won(R(1e9)) + '원', '+' + won(R(1e10)), `+${R(1e9)}원`, `$${won(R(1e7))}.${d(2)}`, `+${R(99)}.${d(2)}%`][R(5)],
+  주문번호: () => [`ORD-${d(3)}-${d(3)}-${d(4)}`, `#${d(10)}`, `${day('').slice(0, 8)}-${d(6)}`, d(10), d(12), `SKU ${d(3)}.${d(3)}`, `A${d(3)}-${d(4)}-${d(4)}`][R(7)], 표: () => Array.from({ length: 6 }, () => d(2 + R(3))).join([' ', '  ', '\n', '\t'][R(4)]), 좌표: () => `+${R(90)}.${d(7)}, -${R(180)}.${d(7)}`, 증가: () => '+' + d(1 + R(8)) };
+for (const [k, f] of Object.entries(MAKE)) for (let i = 0; i < 3000; i++) { const s = f(); ok(!find(s).some(r => r[0] === 'phone' && !/^\(?0/.test(s.slice(r[1]))), '지어낸', k, s); }
+const t0 = performance.now(); find('a'.repeat(4e5) + ' ' + '1-'.repeat(2e5) + '1 '.repeat(2e5) + '+44 '.repeat(5e4) + '+'.repeat(1e5) + '415-'.repeat(5e4)); ok(performance.now() - t0 < 500, '큰 글 시간', performance.now() - t0);
 console.log(`${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);
