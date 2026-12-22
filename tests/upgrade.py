@@ -1,4 +1,4 @@
-"""3.0 → 3.1 업데이트와 AI 보내기 길(docs/acceptance.md H1 · H4 · H11). 사용: python3 tests/upgrade.py <새 폴더> <3.0 폴더> <결과 폴더>"""
+"""예전 3.x → 새 판 업데이트와 AI 보내기 길(docs/acceptance.md H1 · H4 · H11). 사용: python3 tests/upgrade.py <새 폴더> <예전 폴더(key 뺀 것)> <결과 폴더>"""
 import sys, os, shutil, json, time, subprocess, tempfile, io, base64
 from playwright.sync_api import sync_playwright
 NEW, OLD, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True)
@@ -22,16 +22,16 @@ with sync_playwright() as p:
             if e: [e.wait_for_timeout(200) for _ in range(60) if e.evaluate("document.body.dataset.ready") != '1']; e.set_viewport_size({'width': 1440, 'height': 900}); e.wait_for_timeout(900); return e
             ctx.pages[0].wait_for_timeout(200)
     c = page('history.html'); c.evaluate("chrome.storage.sync.set({ format: 'jpeg', stamp: true, historyLimit: 77, afterCapture: 'copy', autoRedact: true })")
-    t = ctx.new_page(); t.goto(f'{SITE}/pii.html'); t.wait_for_timeout(600); b = set(ctx.pages); go(c, 'visible', 'editor', f'{SITE}/pii.html'); e = editor(b); check('3.0으로 먼저 캡처', bool(e)); e.close(); c.close()
+    t = ctx.new_page(); t.goto(f'{SITE}/pii.html'); t.wait_for_timeout(600); b = set(ctx.pages); go(c, 'visible', 'editor', f'{SITE}/pii.html'); e = editor(b); check('예전 판으로 먼저 캡처', bool(e)); e.close(); c.close()
     put(NEW, d); x = ctx.new_page(); x.goto('chrome://extensions'); x.wait_for_timeout(800)
     x.evaluate("chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })"); x.wait_for_timeout(500); x.evaluate(f"chrome.developerPrivate.reload('{eid}', {{ failQuietly: true }})"); time.sleep(3)
     c = page('history.html'); s = c.evaluate("chrome.storage.sync.get(null)"); v = c.evaluate("chrome.runtime.getManifest().version")
-    check('H11 설정이 그대로', v == '3.1.0' and s.get('format') == 'jpeg' and s.get('stamp') and s.get('historyLimit') == 77 and s.get('autoRedact') and not s.get('integClaude'), (v, s)); check('업데이트 때 안내 탭 없음', not any('welcome' in q.url for q in ctx.pages))
+    check('H11 설정이 그대로', v == json.load(open(f'{NEW}/manifest.json'))['version'] and s.get('format') == 'jpeg' and s.get('stamp') and s.get('historyLimit') == 77 and s.get('autoRedact') and not s.get('integClaude'), (v, s)); check('업데이트 때 안내 탭 없음', not any('welcome' in q.url for q in ctx.pages))
     c.evaluate("chrome.storage.sync.set({ autoRedact: false })"); t.bring_to_front(); b = set(ctx.pages); go(c, 'visible', 'editor', f'{SITE}/pii.html'); e = editor(b, 15)
     check('H11 열려 있던 탭도 새로 고침 없이 캡처 · 찾기', e and '개인정보로 보이는 글자' in e.inner_text('#alerts'), e and e.inner_text('#alerts').split('\n')[0]); e and e.close()
     b = set(ctx.pages); t.bring_to_front(); go(c, 'full', 'editor', f'{SITE}/pii.html'); e = editor(b, 25); check('H11 전체 캡처도', bool(e)); e and e.close()
     # 예전 캡처(3.0 기록)를 열어도 그대로
-    ids = c.evaluate("import('./db.js').then(m => m.list()).then(a => a.map(r => [r.id, r.scan || null]))"); old = next(i for i, sc in ids if sc is None); e = page(f'editor.html?id={old}'); e.wait_for_timeout(1000); check('3.0 때 캡처도 열리고 확인 단계가 붙음', (e.click('#save'), e.wait_for_timeout(500), e.query_selector('#heldGo'))[2]); e.close()
+    ids = c.evaluate("import('./db.js').then(m => m.list()).then(a => a.map(r => [r.id, r.scan || null]))"); old = ids[-1][0]; e = page(f'editor.html?id={old}'); e.wait_for_timeout(1000); check('예전 판의 캡처도 열리고 확인 단계가 붙음', (e.click('#save'), e.wait_for_timeout(500), e.query_selector('#heldGo'))[2]); e.close()
     # AI로: 연동 없음 → 멈춘 뒤 한 장씩
     b = set(ctx.pages); t.bring_to_front(); go(c, 'full', 'ai', f'{SITE}/pii.html'); e = editor(b); check('H1 캡처 뒤 AI로(연동 없음): 멈춤', e.query_selector('#heldGo') and e.inner_text('#heldGo') == '가리고 한 장씩 복사', e.inner_text('#alerts').replace('\n', ' / ')); e.screenshot(path=f'{OUT}/ai_멈춤.png'); e.close()
     # 연동 켬
