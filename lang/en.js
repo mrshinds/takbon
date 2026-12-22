@@ -1,5 +1,5 @@
-/* 화면 말 — 영어. 열쇠는 한국어 원문(i18n.js · content.js가 쓴다). 서비스 워커 · 페이지 · 주입 스크립트 모두에서 읽히게 전역에 둔다 */
-globalThis.TAKBON_EN = {
+/* 화면 말 — 영어. 열쇠는 한국어 원문이다. 새 언어는 이 파일을 lang/<코드>.js로 복사해 옮기고 scripts/langs.py를 돌린다 */
+(globalThis.TAKBON_TEXT ||= {}).en = {
  "탁본 · 입력창을 찾지 못했어요": "takbon · Couldn't find the message box",
  "탁본 · 그림 {n}장을 넣었어요": "takbon · Added {n} images",
  "탁본 · 그림 {n}장과 설명 글을 넣었어요": "takbon · Added {n} images and a note",

@@ -2,11 +2,10 @@
   if (window.__takbon) return;
   const st = (window.__takbon = { saved: new Map(), styleEl: null, scroller: null, orig: null, hiddenBottom: [], outside: [], target: null, opts: {}, modal: null, corners: [], floatLow: [] });
   const ACCENT = '#d9533b', NAVY = '#25231f'; // 고르는 테두리는 인주색, 꼬리표는 먹색
-  /* 화면 말: 한국어가 원문, 한국어 크롬이 아니면 strings.js의 영어(설정의 화면 언어를 따른다) */
-  const EN = globalThis.TAKBON_EN || {};
-  let LANG = /^ko\b/i.test(chrome.i18n.getUILanguage()) ? 'ko' : 'en';
-  chrome.storage.sync.get('lang').then(o => { if (o.lang === 'ko' || o.lang === 'en') LANG = o.lang; }).catch(() => {});
-  const t = (ko, v) => { let s = LANG === 'en' && EN[ko] != null ? EN[ko] : ko; if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m)); return s; };
+  /* 화면 말: 설정의 화면 언어를 따른다(lang/pick.js) */
+  let LANG = TAKBON_PICK('auto', chrome.i18n.getUILanguage());
+  chrome.storage.sync.get('lang').then(o => { LANG = TAKBON_PICK(o.lang, chrome.i18n.getUILanguage()); }).catch(() => {});
+  const t = (ko, v) => TAKBON_SAY(LANG, ko, v);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const raf2 = () => Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), sleep(150)]);
 

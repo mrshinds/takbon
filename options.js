@@ -1,10 +1,11 @@
 import { DEFAULTS, getSettings, setSettings } from './settings.js';
 import { ownDownload, inboxNow, joinPath, sepOf, CAP_SPLIT, CAP_OLD, DL_SPLIT } from './inbox.js';
-import { t, loadLang, applyDom } from './i18n.js';
+import { t, loadLang, applyDom, LANGS } from './i18n.js';
 import './pii.js';
 await loadLang(); applyDom();
 document.title = t('설정') + ' — ' + t('탁본');
 const f = document.querySelector('#f'), $ = q => document.querySelector(q);
+f.elements.lang.append(...Object.entries(LANGS).map(([c, n]) => new Option(n, c)));
 const CLAUDE = { origins: ['https://claude.ai/*'] };
 
 async function load() {

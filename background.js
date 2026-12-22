@@ -2,7 +2,7 @@ import { sealSvg } from './seal.js';
 import { put, prune, get, OUTBOX } from './db.js';
 import { getSettings, countPII } from './settings.js';
 import { attachTo } from './attach.js';
-import { t, loadLang } from './i18n.js';
+import { t, loadLang, lang } from './i18n.js';
 import { isInbox, rootNow, setRoot, rootFrom, intend, intentOf, dropIntent, DL_SPLIT } from './inbox.js';
 
 loadLang();
@@ -298,7 +298,8 @@ class Finder {
 
 /* ---------- 캡처 실행 ---------- */
 async function inject(tabId) {
-  const files = ['strings.js', 'pii.js', 'content.js'];
+  await loadLang();
+  const files = ['lang/pick.js', 'lang/en.js', ...(lang === 'ko' || lang === 'en' ? [] : [`lang/${lang}.js`]), 'pii.js', 'content.js'];
   await chrome.scripting.executeScript({ target: { tabId }, files });
   // 확장이 업데이트되면 열려 있던 탭에는 답하지 못하는 옛 스크립트가 남는다 → 치우고 다시 넣는다(새로 고침 없이 캡처되게)
   const hi = await send(tabId, { t: 'fs.hi' }).catch(() => null);
