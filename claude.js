@@ -93,19 +93,10 @@ export function drawLabel(ctx, w, text, font) {
   ctx.fillText(t, 8, LABEL_H / 2 + 0.5);
 }
 
-/* 글로 보내는 정보에도 개인정보·비밀 키가 섞이지 않게 가린다(이미지 쪽 찾기 규칙과 같은 계열) */
-const MASKS = [
-  /\b(?:sk|pk|rk)[-_](?:ant[-_]|live[-_]|test[-_]|proj[-_])?[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}|\b(?:sbp|sb_secret|sb_publishable|re|xox[bap])_[A-Za-z0-9_-]{16,}/g,
-  /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g,
-  /(?<!\d)\d{6}\s?-\s?[1-8]\d{6}(?!\d)/g,
-  /(?<!\d)\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}(?!\d)/g,
-  /(?<!\d)(?:\+82[-\s]?)?0?1[016789][-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)|(?<!\d)0(?:2|[3-6]\d)[-.\s]\d{3,4}[-.\s]\d{4}(?!\d)/g
-];
-export function maskText(t) {
-  if (!t) return t;
-  for (const re of MASKS) t = t.replace(re, m => m.replace(/[A-Za-z0-9]/g, '•'));
-  return t.replace(/([?&](?:token|access_token|id_token|key|api_key|apikey|secret|password|pw|auth|session|sig|signature|code)=)[^&#\s]+/gi, '$1•••');
-}
+/* 글로 나가는 정보(설명 글 · 낙관 · 파일 이름)에도 개인정보가 섞이지 않게 가린다 — 그림에서 찾는 규칙과 같은 것(pii.js) */
+import './pii.js';
+export const maskText = globalThis.TAKBON_PII.mask;
+export const inUrl = globalThis.TAKBON_PII.inUrl;
 
 import { t as T } from './i18n.js';
 const MODES = { full: '전체 페이지', visible: '보이는 화면', region: '범위', element: '요소' };

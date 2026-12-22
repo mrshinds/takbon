@@ -15,8 +15,9 @@ export const DEFAULTS = {
   sendContext: true,        // 화면 정보를 글로 함께
   panelTab: 'file',         // 편집기 오른쪽 탭 기억: file | ai
   // 개인정보
-  detectPII: true,
-  autoRedact: false,
+  detectPII: true,          // 저장 · 복사 · 보내기 전에 찾아서 알리기
+  piiSkip: [],              // 찾지 않을 종류(pii.js TYPES)
+  autoRedact: false,        // 묻지 않고 늘 가리기
   // 저장
   format: 'png',            // png | jpeg | pdf
   jpegQuality: 92,
@@ -42,4 +43,6 @@ export async function getSettings() {
   const out = { ...DEFAULTS, ...s };
   return out;
 }
+/** 몇 곳인지: 한 번호가 여러 줄 · 여러 칸에 걸쳤으면 한 곳으로 센다(c = 이어진 자리) */
+export const countPII = list => list.length ? Math.max(1, list.filter(q => !q.c).length) : 0;
 export function setSettings(patch) { return chrome.storage.sync.set(patch); }

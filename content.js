@@ -226,7 +226,7 @@
     const out = [];
     if (!document.body) return out;
     for (const el of document.body.querySelectorAll('*')) {
-      if (el.id === '__takbon_ui') continue;
+      if (/^__takbon_/.test(el.id)) continue;
       const cs = getComputedStyle(el);
       if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
       if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
@@ -278,7 +278,7 @@
     const out = [];
     for (let node = scroller; node && node !== stop && node !== document.body && node.parentElement; node = node.parentElement) {
       for (const sib of node.parentElement.children) {
-        if (sib === node || sib.id === '__takbon_ui' || /^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT)$/.test(sib.tagName)) continue;
+        if (sib === node || /^__takbon_/.test(sib.id) || /^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT)$/.test(sib.tagName)) continue;
         const cs = getComputedStyle(sib);
         if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed') continue;   // 고정 요소는 따로(바닥 막대 규칙)
         const r = sib.getBoundingClientRect();
@@ -474,51 +474,181 @@
   }
 
 
-  /* ---------- 개인정보·비밀 키로 보이는 글자의 위치 찾기 (글자 자체는 밖으로 내보내지 않음) ---------- */
-  const PII = [
-    ['secret', /\b(?:sk|pk|rk)[-_](?:ant[-_]|live[-_]|test[-_]|proj[-_])?[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}|\b(?:sbp|sb_secret|sb_publishable|re|xox[bap])_[A-Za-z0-9_-]{16,}|\b[A-Fa-f0-9]{40,}\b/g],
-    ['email', /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g],
-    ['rrn', /(?<!\d)\d{6}\s?-\s?[1-8]\d{6}(?!\d)/g],
-    ['card', /(?<!\d)\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}(?!\d)/g],
-    ['phone', /(?<!\d)(?:\+82[-\s]?)?0?1[016789][-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)|(?<!\d)0(?:2|[3-6]\d)[-.\s]\d{3,4}[-.\s]\d{4}(?!\d)/g],
-    ['ip', /(?<!\d)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d)/g],
-    ['account', /(?<!\d)\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?(?!\d)/g]
-  ];
-  const DATE = /^(?:19|20)\d{2}-\d{1,2}-\d{1,2}$/;
-  const okMatch = (t, m) => t !== 'account' || (!DATE.test(m) && m.replace(/\D/g, '').length >= 9);
-  function scanPII() {
-    const rects = [], sx = scrollX, sy = scrollY;
-    const push = (t, r) => { if (r.width >= 2 && r.height >= 2) rects.push({ t, x: Math.round(r.left + sx), y: Math.round(r.top + sy), w: Math.round(r.width), h: Math.round(r.height) }); };
-    try {
-      if (!document.body) return { rects, sx, sy };
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
-      let n, seen = 0;
-      while ((n = walker.nextNode()) && seen++ < 40000 && rects.length < 800) {
-        const text = n.nodeValue;
-        if (!text || text.length < 7 || !/[\d@]|[A-Za-z0-9_-]{20,}/.test(text)) continue;
-        const pe = n.parentElement;
-        if (!pe || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|OPTION)$/.test(pe.tagName)) continue;
-        const taken = []; let vis = null;
-        for (const [t, re] of PII) {
-          re.lastIndex = 0; let m;
-          while ((m = re.exec(text))) {
-            const a = m.index, b = a + m[0].length;
-            if (!okMatch(t, m[0]) || taken.some(r => a < r[1] && b > r[0])) continue;
-            taken.push([a, b]);
-            if (vis === null) { const cs = getComputedStyle(pe); vis = cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; }
-            if (!vis) break;
-            range.setStart(n, a); range.setEnd(n, b);
-            for (const r of range.getClientRects()) push(t, r);
+  /* ---------- 개인정보로 보이는 글자의 자리 찾기 ----------
+   * 화면을 찍기 바로 앞뒤에 부른다: 그 순간 화면에 보이는 글자의 자리(창 기준 CSS px)만 돌려주므로, 따라다니는 막대 · 안쪽 스크롤 ·
+   * 늦게 나타난 글자도 찍힌 그림과 자리가 맞는다. 글자 자체는 밖으로 내보내지 않는다(종류와 자리만).
+   * 못 보는 것: 이미지 · 캔버스 속 글자, 다른 사이트의 삽입 화면 */
+  const PII = globalThis.TAKBON_PII;
+  const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA|SELECT|OPTION|HEAD|TITLE|META|LINK)$/;
+  const TYPED = /^(text|tel|number|email|search|url)$/;
+  function scanPII(skip) {
+    const rects = [], t0 = performance.now(), W = innerWidth, H = innerHeight;
+    let cut = false, seenNodes = 0;
+    const late = () => cut || (cut = seenNodes > 80000 || rects.length >= 1500 || performance.now() - t0 > 1500);
+    const push = (type, r, more) => { if (r.width >= 2 && r.height >= 2 && r.right > 0 && r.bottom > 0 && r.left < W && r.top < H) rects.push({ t: type, x: r.left, y: r.top, w: r.width, h: r.height, ...(more ? { c: 1 } : {}) }); };   // c = 앞 조각에 이어진 자리(몇 곳인지 셀 때 뺀다)
+
+    /* 한 문서(본문 · 섀도 루트 · 같은 사이트 삽입 화면). ox·oy = 이 문서 왼쪽 위의 창 좌표, frame = 삽입 화면이 보이는 상자 */
+    function doc(root, d, ox, oy, frame, depth) {
+      const view = d.defaultView || window, styles = new Map(), done = new Set();
+      const css = el => { let c = styles.get(el); if (!c) styles.set(el, c = view.getComputedStyle(el)); return c; };
+      const inline = el => /^(inline|contents|ruby)/.test(css(el).display);
+      const up = el => el.parentElement || (el.getRootNode() instanceof view.ShadowRoot ? el.getRootNode().host : null);
+      /* 창 좌표로 옮기고, 넘친 것을 감추는 조상에 잘린 만큼 줄인다. 다 잘렸으면 null */
+      const shown = (el, r) => {
+        let L = r.left, T = r.top, R = r.right, B = r.bottom, free = false;
+        for (let n = el; n && n !== d.body && n !== d.documentElement; n = up(n)) {
+          const c = css(n);
+          if (free && c.position === 'static' && c.transform === 'none') continue;     // absolute는 자리를 잡아 주는 조상까지는 잘리지 않는다
+          free = false;
+          if ((c.overflowX !== 'visible' || c.overflowY !== 'visible') && !inline(n)) {
+            const q = n.getBoundingClientRect();
+            if (c.overflowX !== 'visible') { L = Math.max(L, q.left); R = Math.min(R, q.right); }
+            if (c.overflowY !== 'visible') { T = Math.max(T, q.top); B = Math.min(B, q.bottom); }
           }
-          if (vis === false) break;
+          if (c.position === 'fixed') break;
+          if (c.position === 'absolute') free = true;
+        }
+        L += ox; R += ox; T += oy; B += oy;
+        if (frame) { L = Math.max(L, frame.left); T = Math.max(T, frame.top); R = Math.min(R, frame.right); B = Math.min(B, frame.bottom); }
+        return R - L >= 2 && B - T >= 2 ? { left: L, top: T, right: R, bottom: B, width: R - L, height: B - T } : null;
+      };
+      const near = el => { const r = el.getBoundingClientRect(); return !r.width && !r.height ? true : r.right + ox > -300 && r.left + ox < W + 300 && r.bottom + oy > -300 && r.top + oy < H + 300; };
+      /* 회사가 공개한 연락처(페이지 바닥글의 대표 전화 · 이메일)는 알리지 않는다. 휴대전화는 알린다 */
+      const company = (type, text, el) => (type === 'email' || (type === 'phone' && !/^\D*(?:82\D*)?0?1[016789]/.test(text))) && !!el.closest('footer,[role="contentinfo"],#footer');
+
+      /* 한 문단(가장 가까운 덩어리 상자)의 글자를 이어 붙여 찾는다: <b>010</b>-1234-5678처럼 나뉜 것도 잡는다 */
+      function block(box) {
+        if (done.has(box)) return; done.add(box);
+        const pieces = []; let text = '';
+        const gather = el => {
+          for (let n = el.firstChild; n; n = n.nextSibling) {
+            if (n.nodeType === 3) { if (n.nodeValue) { pieces.push([text.length, n]); text += n.nodeValue; } }
+            else if (n.nodeType === 1) {
+              if (SKIP.test(n.tagName)) continue;
+              if (n.tagName === 'BR') { text += '\u0000'; continue; }
+              if (n.tagName === 'WBR') continue;
+              if (inline(n)) gather(n); else text += '\u0000';
+            }
+          }
+        };
+        gather(box);
+        const at = pos => { let i = pieces.length - 1; while (i > 0 && pieces[i][0] > pos) i--; return pieces[i]; };
+        for (const [type, a, b] of PII.find(text, skip)) {
+          const p = at(a), q = at(b - 1), el = p[1].parentElement || (p[1].parentNode && p[1].parentNode.host);
+          if (!el || !seen(el) || company(type, text.slice(a, b), el)) continue;
+          const range = d.createRange();
+          range.setStart(p[1], a - p[0]); range.setEnd(q[1], b - q[0]);
+          const lines = [];                                // 태그로 나뉜 조각은 한 줄로 합친다
+          for (const r of range.getClientRects()) {
+            const v = shown(el, r); if (!v) continue;
+            const l = lines.find(q => Math.min(q.bottom, v.bottom) - Math.max(q.top, v.top) > 0.5 * Math.min(q.height, v.height) && v.left <= q.right + 6 && v.right >= q.left - 6);
+            if (!l) { lines.push(v); continue; }
+            l.left = Math.min(l.left, v.left); l.top = Math.min(l.top, v.top); l.right = Math.max(l.right, v.right); l.bottom = Math.max(l.bottom, v.bottom); l.width = l.right - l.left; l.height = l.bottom - l.top;
+          }
+          lines.forEach((v, i) => push(type, v, i > 0));
         }
       }
-      for (const el of document.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea')) {
-        const v = el.value; if (!v || v.length < 7) continue;
-        for (const [t, re] of PII) { re.lastIndex = 0; const m = re.exec(v); if (m && okMatch(t, m[0])) { push(t, el.getBoundingClientRect()); break; } }
+
+      /* 입력란: 한 칸에 다 든 것 → 칸 전체 · 번호를 나눠 적은 것(010 | 1234 | 5678) · 아이디 @ 도메인 */
+      function fields(list) {
+        const val = el => el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text.trim() : '') : el.value.trim();
+        const mark = (type, el, more) => { const v = seen(el) && shown(el, el.getBoundingClientRect()); if (v) push(type, v, more); };
+        const items = list.map(el => ({ el, v: val(el) })).filter(x => x.v);
+        const used = new Set();
+        for (const x of items) if (x.v.length >= 7) { const f = PII.find(x.v, skip)[0]; if (f) { used.add(x); mark(f[0], x.el); } }
+        const kin = (a, b) => { for (let n = a, i = 0; n && i < 4; n = up(n), i++) if (n.contains(b)) return n; return null; };   // 가까이 묶인 칸인가
+        for (let i = 0; i < items.length; i++) {
+          const part = x => !used.has(x) && /^[+()\d]{2,7}$/.test(x.v);
+          for (let n = 4; n >= 2; n--) {
+            const run = items.slice(i, i + n);
+            if (run.length < n || !run.every(part) || !kin(run[0].el, run[n - 1].el)) continue;
+            const s = run.map(x => x.v.replace(/\D/g, '')).join('-'), f = PII.find(s, skip).find(r => r[1] === 0 && r[2] === s.length && /^(phone|rrn|card)$/.test(r[0]));
+            if (f) { run.forEach((x, j) => { used.add(x); mark(f[0], x.el, j > 0); }); break; }
+          }
+          const y = items[i + 1], x = items[i];
+          if (y && !used.has(x) && /^[A-Za-z0-9._+-]{2,}$/.test(x.v) && /^@?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/.test(y.v) && !(skip || []).includes('email')) {
+            const box = kin(x.el, y.el);
+            if (box && (y.v[0] === '@' || box.textContent.includes('@'))) { used.add(x); used.add(y); mark('email', x.el); mark('email', y.el, true); }
+          }
+        }
       }
-    } catch (e) { }
-    return { rects, sx, sy };
+
+      const walker = d.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeType === 1 && (SKIP.test(n.tagName) && !/^(TEXTAREA|SELECT)$/.test(n.tagName) || /^__takbon_/.test(n.id)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      const inputs = [];
+      for (let n = walker.nextNode(); n && !late(); n = walker.nextNode()) {
+        seenNodes++;
+        if (n.nodeType === 3) {
+          if (!/[\d@]/.test(n.nodeValue)) continue;
+          let el = n.parentElement;
+          if (!el) { if (n.parentNode === root) block(root); continue; }
+          if (/^(TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('select') || !near(el)) continue;
+          while (el.parentElement && el !== d.body && inline(el)) el = el.parentElement;
+          block(el);
+        } else {
+          const tag = n.tagName;
+          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && TYPED.test(n.type))) { if (near(n)) inputs.push(n); }
+          else if ((tag === 'IFRAME' || tag === 'FRAME') && depth < 3) {
+            let sub = null; try { sub = n.contentDocument; } catch { }
+            if (!sub || !sub.body || !near(n) || !seen(n)) continue;
+            const r = n.getBoundingClientRect(), c = css(n), v = shown(n, r);
+            if (v) doc(sub.body, sub, ox + r.left + n.clientLeft + parseFloat(c.paddingLeft || 0), oy + r.top + n.clientTop + parseFloat(c.paddingTop || 0), v, depth + 1);
+          } else if (n.shadowRoot || tag.includes('-')) {
+            let sh = n.shadowRoot; try { sh = sh || (chrome.dom && chrome.dom.openOrClosedShadowRoot(n)); } catch { }
+            if (sh) doc(sh, d, ox, oy, frame, depth);
+          }
+        }
+      }
+      if (inputs.length) fields(inputs);
+    }
+    if (document.body) doc(document.body, document, 0, 0, null, 0);
+    return { rects, cut };
+  }
+
+  /* ---------- 복사하기 전 확인 ----------
+   * 편집기를 열지 않는 길(바로 복사)에서 개인정보로 보이는 글자가 있으면, 클립보드에 넣지 않고 화면 오른쪽 위에서 먼저 묻는다.
+   * 페이지가 읽거나 건드리지 못하게 닫힌 섀도 DOM에 그리고, 사람이 누른 것만 받는다 */
+  const NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰' };
+  let card = null;
+  function closeGate() { if (card) { card.remove(); card = null; } }
+  function gate({ id, counts }) {
+    closeGate();
+    const host = card = document.createElement('div'); host.id = '__takbon_gate';
+    host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;top:12px;right:16px';
+    const sh = host.attachShadow({ mode: 'closed' });
+    const css = document.createElement('style');
+    css.textContent = `
+      .c{--p:#fbfaf7;--l:#c6c1b5;--i:#23221e;--i2:#5c5850;--s:#b8402c;--b:#23221e;--ob:#f6f3ec;--h:#ece9e2;box-sizing:border-box;width:312px;background:var(--p);border:1px solid var(--l);border-top:2px solid var(--s);border-radius:4px;padding:13px 14px 12px;font:13px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--i2);text-align:left;word-break:keep-all}
+      @media (prefers-color-scheme:dark){.c{--p:#22211e;--l:#4a4741;--i:#ece8df;--i2:#b5afa3;--s:#e0694f;--b:#ece8df;--ob:#1a1917;--h:#34322d}}
+      h2{all:unset;display:block;font-weight:700;font-size:14px;color:var(--i);padding-right:22px}
+      p{margin:3px 0 0}.k{color:var(--i)}
+      .r{display:flex;gap:6px;margin-top:12px}
+      button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;font-weight:600;font-size:13px;line-height:20px;padding:5px 10px;border-radius:3px;border:1px solid var(--l);color:var(--i);white-space:nowrap}
+      button:hover{background:var(--h)}button.m{flex:1;background:var(--b);border-color:var(--b);color:var(--ob)}button.m:hover{opacity:.88}
+      button:focus-visible{outline:2px solid var(--s);outline-offset:1px}
+      button.x{position:absolute;right:8px;top:9px;border:0;padding:2px 7px;font-weight:400;font-size:16px;line-height:20px;color:var(--i2)}
+      button.e{border:0;padding:6px 0 0;font-weight:500;font-size:12px;color:var(--i2);text-decoration:underline;text-underline-offset:2px}button.e:hover{background:none;color:var(--i)}
+      button[disabled]{opacity:.5;cursor:default}`;
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const box = el('div', 'c'); box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'h');
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    const h = el('h2', '', t('개인정보로 보이는 글자 {n}곳', { n: total })); h.id = 'h';
+    const list = el('p', 'k', Object.entries(counts).map(([ty, n]) => `${t(NAMES[ty] || ty)} ${n}`.replace(/ /g, '\u00a0')).join(' · '));
+    const why = el('p', '', t('클립보드에 복사하기 전에 멈췄어요.'));
+    const row = el('div', 'r'), hide = el('button', 'm', t('가리고 복사')), raw = el('button', '', t('그대로 복사')), edit = el('button', 'e', t('편집기에서 확인하기')), x = el('button', 'x', '×');
+    x.setAttribute('aria-label', t('닫기'));
+    const pick = choice => async e => {
+      if (!e.isTrusted) return;
+      for (const b of [hide, raw, edit, x]) b.disabled = true;
+      if (choice === 'close') { closeGate(); chrome.runtime.sendMessage({ t: 'fs.gateDo', id, choice }).catch(() => {}); return; }
+      closeGate();                                       // 카드가 초점을 쥐고 있으면 클립보드에 넣지 못한다
+      try { window.focus(); await chrome.runtime.sendMessage({ t: 'fs.gateDo', id, choice }); } catch { }
+    };
+    hide.onclick = pick('hide'); raw.onclick = pick('raw'); edit.onclick = pick('edit'); x.onclick = pick('close');
+    const mine = e => { e.stopPropagation(); if (e.type === 'keydown' && e.key === 'Escape') pick('close')(e); };   // 페이지의 단축키로 새지 않게
+    for (const ev of ['keydown', 'keyup', 'keypress']) box.addEventListener(ev, mine);
+    row.append(hide, raw); box.append(h, list, why, row, edit, x); sh.append(css, box);
+    document.documentElement.appendChild(host);
+    hide.focus({ preventScroll: true });
   }
 
   /* ---------- 고르기 공통 ---------- */
@@ -1052,17 +1182,20 @@
 
   chrome.runtime.onMessage.addListener((msg, _s, reply) => {
     switch (msg.t) {
-      case 'fs.prepare': prepare(msg).then(reply); return true;
+      case 'fs.prepare': closeGate(); prepare(msg).then(reply); return true;
       case 'fs.step': step(msg).then(reply); return true;
       case 'fs.restore': reply(restore()); break;
-      case 'fs.scan': reply(scanPII()); break;
+      case 'fs.scan': { let r; try { r = scanPII(msg.skip); } catch (e) { r = { error: String(e && e.message || e) }; } reply(r); break; }
+      case 'fs.hi': reply({ v: chrome.runtime.getManifest().version }); break;
+      case 'fs.gate': gate(msg); reply({ ok: true }); break;
       case 'fs.ctx': reply({ vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, docW: document.documentElement.scrollWidth, docH: document.documentElement.scrollHeight }); break;
       case 'fs.pick':
+        closeGate();
         Promise.resolve().then(endPick).catch(() => {})
           .then(() => { st.target = null; (msg.kind === 'element' ? pickElement : pickRegion)(); })
           .catch(() => {}).finally(() => reply({ ok: true }));
         return true;
-      case 'fs.unpick': Promise.resolve().then(endPick).catch(() => {}).finally(() => reply({ ok: true })); return true;   // 고르던 중에 다른 캡처를 시작하면 고르기 화면을 걷고, 이미지 불러오기가 멈춘 뒤 답한다
+      case 'fs.unpick': closeGate(); Promise.resolve().then(endPick).catch(() => {}).finally(() => reply({ ok: true })); return true;   // 고르던 중에 다른 캡처를 시작하면 고르기 화면을 걷고, 이미지 불러오기가 멈춘 뒤 답한다
       case 'fs.where': reply({ sx: scrollX, sy: scrollY, vw: innerWidth, vh: innerHeight }); break;
       case 'fs.links': {                               // PDF에서 누를 수 있게: 보이는 링크의 문서 좌표
         const out = [];

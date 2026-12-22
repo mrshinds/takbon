@@ -50,6 +50,8 @@ export async function ownDownload(opts) {
 
 /** 확장 페이지(편집기 · 설정)에서: 지금 나눠 넣는가. 위치를 아직 모르면 배경에 한 번 알아보게 한다 */
 export async function inboxNow() {
+  const { inboxSplit } = await chrome.storage.sync.get('inboxSplit').catch(() => ({}));
+  if (!inboxSplit) return { split: false, root: '' };   // 나눠 넣기를 켜지 않았으면 위치 이름이 무엇이든 그대로
   let r = await rootNow();
   if (!r) { try { await chrome.runtime.sendMessage({ t: 'fs.inbox', probe: true }); } catch { } r = await rootNow(); }
   return { split: !!r && isInbox(r.path), root: r ? r.path : '' };

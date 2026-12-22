@@ -1,0 +1,4 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>모달</title><style>body{font:16px/1.8 sans-serif}.y{color:#f0f}.n{color:#0aa}
+dialog{width:520px;height:480px;padding:0;overflow:auto;border:1px solid #333}dialog p{margin:12px 24px}</style></head><body>
+<div id="bg"></div><dialog id="d"></dialog><script>bg.innerHTML=Array.from({length:80},(_,i)=>`<p>뒤쪽 010-2000-${1000+i}</p>`).join('');
+d.innerHTML=Array.from({length:50},(_,i)=>`<p>항목 ${i+1} <span class="y">user${i}@example.com</span> <span class="n">2026-12-19</span></p>`).join('');d.showModal()</script></body></html>

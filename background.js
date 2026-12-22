@@ -1,5 +1,5 @@
 import { put, prune, get, OUTBOX } from './db.js';
-import { getSettings } from './settings.js';
+import { getSettings, countPII } from './settings.js';
 import { attachTo } from './attach.js';
 import { t, loadLang } from './i18n.js';
 import { isInbox, rootNow, setRoot, rootFrom, intend, intentOf, dropIntent, DL_SPLIT } from './inbox.js';
@@ -9,6 +9,7 @@ chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.l
 let job = null;        // { tabId, cancel, progress }
 let lastShot = 0;
 let lastError = '';
+let waiting = false;   // 복사하기 전에 묻고 있는가(답할 때까지 아이콘에 몇 곳인지 띄워 둔다)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const send = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg);
@@ -68,6 +69,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'fs.cancel': if (job) job.cancel = true; reply({ ok: true }); break;
     case 'fs.status': reply({ busy: !!job, progress: job ? job.progress : 0, error: lastError }); lastError = ''; break;
     case 'fs.picked': if (sender.tab) startRegion(sender.tab, msg); break;
+    case 'fs.gateDo': if (sender.tab) gateDo(sender.tab, msg).catch(fail).finally(() => reply({ ok: true })); return true;
     case 'fs.attachOutbox':                     // 팝업의 「이 채팅에 넣기」: 팝업은 곧 닫히므로 여기서 넣는다
       (async () => {
         try {
@@ -199,13 +201,33 @@ async function doProbe() {
 
 /* ---------- 바로 복사 ---------- */
 const COPY_MAX = 36e6;                                 // 이보다 큰 그림(약 3,000×12,000px)은 클립보드에 올리지 않는다
-async function copyInTab(tab, canvases, surf) {
-  if (canvases.length > 1 || surf.w * surf.maxY > COPY_MAX) return 'big';
+const PAD = 2;                                         // 글자 자리보다 이만큼(CSS px) 넓게 덮는다
+/** 찾은 자리를 불투명하게 덮는다(편집기의 「가리기」와 같은 색) */
+function cover(canvas, pii, scale) {
+  const x = canvas.getContext('2d'); x.fillStyle = '#111418';
+  for (const q of pii) x.fillRect(Math.floor((q.x - PAD) * scale), Math.floor((q.y - PAD) * scale), Math.ceil((q.w + 2 * PAD) * scale), Math.ceil((q.h + 2 * PAD) * scale));
+}
+/** 묻는 카드의 답: 도록에 넣어 둔 그림을 다시 읽어 가리고(또는 그대로) 복사한다 */
+async function gateDo(tab, { id, choice }) {
+  clearBadge();
+  if (choice === 'close') return;
+  const rec = await get(id);
+  const openEditor = auto => chrome.tabs.create({ url: chrome.runtime.getURL(`editor.html?id=${id}${auto ? '&auto=' + encodeURIComponent(auto) : ''}`), index: tab.index + 1, openerTabId: tab.id });
+  if (!rec || choice === 'edit') { await openEditor(''); return; }
+  const bmp = await createImageBitmap(rec.parts[0]), c = new OffscreenCanvas(bmp.width, bmp.height);
+  c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+  const n = choice === 'hide' ? countPII(rec.pii) : 0;
+  if (n) cover(c, rec.pii, rec.scale || 1);
+  const why = await copyInTab(tab, c, n ? t('{n}곳을 가리고 복사했어요', { n }) : t('클립보드에 복사했어요'));
+  if (why) await openEditor('copyfail:' + why); else { progress(1, '✓'); setTimeout(clearBadge, 1800); }
+}
+/** 캡처한 탭에서 클립보드에 넣는다. 됐으면 '' · 안 됐으면 'clip' */
+async function copyInTab(tab, canvas, msg) {
   try {
-    const blob = await canvases[0].convertToBlob({ type: 'image/png' });
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [btoa(bin), t('클립보드에 복사했어요'), `${surf.w}×${surf.maxY}`], func: async (b64, msg, size) => {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [btoa(bin), msg, `${canvas.width}×${canvas.height}`], func: async (b64, msg, size) => {
       try {
         const raw = atob(b64), u = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([u], { type: 'image/png' }) })]);
@@ -228,7 +250,8 @@ function progress(p, label) {
   chrome.action.setBadgeText({ text: label || Math.round(p * 100) + '%' });
   tell({ t: 'fs.progress', p, label });
 }
-function clearBadge() { chrome.action.setBadgeText({ text: '' }); }
+function badgeAsk(n) { chrome.action.setBadgeBackgroundColor({ color: '#b8402c' }); chrome.action.setBadgeText({ text: String(n) }); }
+function clearBadge() { waiting = false; chrome.action.setBadgeText({ text: '' }); }
 function fail(e) {
   let m = (e && e.message) || String(e);
   if (/cannot access|chrome:\/\/|cannot be scripted|extensions gallery|Missing host permission|Cannot access contents/i.test(m))
@@ -240,31 +263,60 @@ function fail(e) {
   tell({ t: 'fs.error', message: m });
 }
 
-/* ---------- 개인정보 위치: 페이지 좌표 → 결과 이미지 좌표(CSS px) ---------- */
-async function scanPII(tabId, opts, dx, dy, W, H) {
-  if (!opts.detectPII) return [];
-  try {
-    const r = await send(tabId, { t: 'fs.scan' });
-    const ox = dx === 'view' ? r.sx : dx, oy = dy === 'view' ? r.sy : dy;
-    return r.rects.map(q => ({ t: q.t, x: q.x - ox, y: q.y - oy, w: q.w, h: q.h }))
-      .filter(q => q.x + q.w > 0 && q.y + q.h > 0 && q.x < W && q.y < H);
-  } catch { return []; }
+/* ---------- 개인정보로 보이는 글자의 자리 ----------
+ * 한 화면을 찍기 바로 앞뒤에 찾아(shoot의 look) 그 화면이 그려지는 자리로 옮겨 모은다 → 찍힌 그림과 자리가 맞는다.
+ * state: ok(다 봤다) · part(너무 커서 일부만) · fail(찾지 못했다) · off(찾기를 껐다). 실패를 「없음」으로 넘기지 않는다 */
+class Finder {
+  constructor(tabId, opts) { this.tabId = tabId; this.skip = opts.piiSkip || []; this.rects = []; this.state = opts.detectPII ? 'ok' : 'off'; }
+  /** map: 창 좌표의 자리 → 결과 그림의 자리(CSS px). 그 화면에서 쓰지 않는 자리면 null */
+  look(map) {
+    if (this.state === 'off') return null;
+    return async () => {
+      let r = null;
+      try { r = await send(this.tabId, { t: 'fs.scan', skip: this.skip }); } catch { }
+      if (!r || r.error || !r.rects) { this.state = 'fail'; return; }
+      if (r.cut && this.state === 'ok') this.state = 'part';
+      for (const q of r.rects) { const m = map(q); if (m) this.add({ t: q.t, ...m, ...(q.c ? { c: 1 } : {}) }); }
+    };
+  }
+  add(q) {                                             // 앞뒤로 찾은 같은 자리 · 이어진 두 화면에 걸친 같은 글자는 하나로
+    for (const o of this.rects) {
+      if (o.t !== q.t) continue;
+      const w = Math.min(o.x + o.w, q.x + q.w) - Math.max(o.x, q.x), h = Math.min(o.y + o.h, q.y + q.h) - Math.max(o.y, q.y);
+      const seam = h > -1.5 && Math.abs(o.x - q.x) < 1 && Math.abs(o.w - q.w) < 1 && o.h + q.h < 40;   // 한 줄이 두 화면에 반씩 나뉘어 찍힌 것
+      if (!seam && (w <= 0 || h <= 0 || w * h < 0.6 * Math.min(o.w * o.h, q.w * q.h))) continue;
+      const x = Math.min(o.x, q.x), y = Math.min(o.y, q.y);
+      o.w = Math.max(o.x + o.w, q.x + q.w) - x; o.h = Math.max(o.y + o.h, q.y + q.h) - y; o.x = x; o.y = y;
+      return;
+    }
+    this.rects.push(q);
+  }
+  /** 결과 그림에 들어온 것만 */
+  within(W, H) { return this.rects.filter(q => q.x + q.w > 1 && q.y + q.h > 1 && q.x < W - 1 && q.y < H - 1); }
 }
 
 /* ---------- 캡처 실행 ---------- */
 async function inject(tabId) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['strings.js', 'content.js'] });
+  const files = ['strings.js', 'pii.js', 'content.js'];
+  await chrome.scripting.executeScript({ target: { tabId }, files });
+  // 확장이 업데이트되면 열려 있던 탭에는 답하지 못하는 옛 스크립트가 남는다 → 치우고 다시 넣는다(새로 고침 없이 캡처되게)
+  const hi = await send(tabId, { t: 'fs.hi' }).catch(() => null);
+  if (hi && hi.v === chrome.runtime.getManifest().version) return;
+  await chrome.scripting.executeScript({ target: { tabId }, func: () => { delete window.__takbon; } });
+  await chrome.scripting.executeScript({ target: { tabId }, files });
 }
 
-async function shoot(tab) {
+async function shoot(tab, look) {
   const t = await chrome.tabs.get(tab.id);
   if (!t.active) throw new Error(t('다른 탭으로 넘어가서 캡처를 멈췄어요. 끝날 때까지 이 탭을 그대로 두세요.'));
   const wait = 560 - (Date.now() - lastShot);        // Chrome 제한: 초당 2회
   if (wait > 0) await sleep(wait);
   for (let i = 0; ; i++) {
     try {
+      if (look) await look();
       const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
       lastShot = Date.now();
+      if (look) await look();                          // 찍는 사이 움직인 글자까지
       return await createImageBitmap(await (await fetch(url)).blob());
     } catch (e) {
       if (i < 4 && /MAX_CAPTURE|quota/i.test(e.message)) { await sleep(650); continue; }
@@ -323,7 +375,7 @@ async function countdown(sec) {
 
 async function start(tab, mode, delay = 0, after = null) {
   if (job) { tell({ t: 'fs.error', message: t('앞의 캡처가 아직 끝나지 않았어요. 끝나면 다시 해 주세요.') }); return; }
-  lastError = '';
+  lastError = ''; waiting = false;
   job = { tabId: tab.id, cancel: false, progress: 0 };
   try {
     if (mode === 'region' || mode === 'element') {
@@ -338,14 +390,14 @@ async function start(tab, mode, delay = 0, after = null) {
     const result = mode === 'visible' ? await captureVisible(tab) : await captureFull(tab);
     await finish(tab, mode, { ...result, after });
   } catch (e) { fail(e); }
-  finally { job = null; if (!lastError) clearBadge(); }
+  finally { job = null; if (!lastError && !waiting) clearBadge(); }
 }
 
 async function captureVisible(tab) {
   const opts = await getSettings();
-  let pii = [];
-  try { await inject(tab.id); pii = await scanPII(tab.id, opts, 'view', 'view', 1e6, 1e6); } catch { }
-  const bmp = await shoot(tab);
+  const find = new Finder(tab.id, opts);
+  try { await inject(tab.id); } catch { }
+  const bmp = await shoot(tab, find.look(q => ({ x: q.x, y: q.y, w: q.w, h: q.h })));
   const surf = new Surface(bmp.width, bmp.height);
   surf.draw(bmp, 0, 0, bmp.width, bmp.height, 0, 0);
   let scale = 1;
@@ -354,8 +406,8 @@ async function captureVisible(tab) {
     scale = bmp.width / r[0].result;
   } catch { }
   bmp.close();
-  const links = await linksIn(tab.id, 'view', 0, 0);
-  return { surf, scale, pii, links };
+  const links = await linksIn(tab.id, 'view', 'view');
+  return { surf, scale, pii: find.within(surf.w / scale, surf.maxY / scale), scan: find.state, links };
 }
 /** 페이지 링크의 자리(이미지 기준 CSS px). ox·oy = 이미지 왼쪽 위의 문서 좌표 · 'view'면 지금 화면의 왼쪽 위 */
 async function linksIn(tabId, ox, oy, dx = 0, dy = 0) {
@@ -369,7 +421,8 @@ async function linksIn(tabId, ox, oy, dx = 0, dy = 0) {
 async function captureFull(tab) {
   const opts = await getSettings();
   await inject(tab.id);
-  let surf = null, scale = 1, truncated = false, pii = [], modal = false, clipX = 0, clipY = 0;
+  const find = new Finder(tab.id, opts);
+  let surf = null, scale = 1, truncated = false, modal = false, clipX = 0, clipY = 0;
   try {
     progress(0, '···');
     const m = await send(tab.id, { t: 'fs.prepare', opts });
@@ -381,16 +434,17 @@ async function captureFull(tab) {
     const total = m.vh + m.S;
     const clip = m.clip || { x: 0, y: 0, w: m.vw, h: total };
     clipX = clip.x; clipY = clip.y;   // 이어 붙인 그림에서 남길 상자(CSS px). 모달이면 모달 틀로 자른다
-    // 개인정보 위치: 모달은 창을 움직이지 않으므로 지금 화면 기준으로 잰다
-    pii = (await scanPII(tab.id, opts, modal ? 'view' : 0, modal ? 'view' : 0, 1e7, 1e7))
-      .map(q => ({ ...q, x: q.x - clip.x, y: q.y - clip.y })).filter(q => q.x + q.w > 0 && q.y + q.h > 0 && q.x < clip.w && q.y < clip.h);
 
     let C = null;                                            // 남길 상자(장치 px)
     for (let k = 0; k < ys.length; k++) {
       if (job.cancel) break;
       const first = k === 0, last = k === ys.length - 1;
       const r = await send(tab.id, { t: 'fs.step', y: ys[k], first, last, single: ys.length === 1 });
-      const bmp = await shoot(tab);
+      const band0 = first ? 0 : m.rt + r.y, band1 = first ? m.vh : m.rt + r.y + (last ? m.vh - m.rt : m.rh);   // 이 화면에서 쓰는 줄(이어 붙인 그림의 CSS px)
+      const bmp = await shoot(tab, find.look(q => {
+        const y = q.y + (first ? 0 : r.y);
+        return y + q.h > band0 + 0.5 && y < band1 - 0.5 ? { x: q.x - clip.x, y: y - clip.y, w: q.w, h: q.h } : null;
+      }));
       if (!surf) {
         scale = bmp.width / m.vw;
         const x = Math.round(clip.x * scale), y = Math.round(clip.y * scale);
@@ -411,17 +465,18 @@ async function captureFull(tab) {
   }
   if (!surf) throw new Error(t('캡처를 그만뒀어요.'));
   const links = modal ? [] : await linksIn(tab.id, 0, 0, clipX, clipY);
-  return { surf, scale, truncated, pii, modal, links };
+  return { surf, scale, truncated, pii: find.within(surf.w / scale, surf.maxY / scale), scan: find.state, modal, links };
 }
 
 async function startRegion(tab, msg) {
   if (job) return;
-  lastError = '';
+  lastError = ''; waiting = false;
   job = { tabId: tab.id, cancel: false, progress: 0 };
   try {
     const opts = await getSettings();
     let R = msg.region, viewport = msg.viewport, vw = msg.vw;
-    let surf, scale, pii = [], truncated = false;
+    const find = new Finder(tab.id, opts);
+    let surf, scale, truncated = false;
     if (viewport) {
       await sleep(120);                                   // 고르기 화면이 걷힌 뒤에 찍는다
       if (!msg.forced && msg.range) {                     // 고른 뒤 스크롤이 움직였으면 지금 자리에서 다시 잰다(화면을 벗어났으면 스크롤 길로)
@@ -436,8 +491,7 @@ async function startRegion(tab, msg) {
       }
     }
     if (viewport) {
-      pii = (await scanPII(tab.id, opts, 'view', 'view', 1e6, 1e6)).map(q => ({ ...q, x: q.x - R.x, y: q.y - R.y })).filter(q => q.x + q.w > 0 && q.y + q.h > 0 && q.x < R.w && q.y < R.h);
-      const bmp = await shoot(tab);
+      const bmp = await shoot(tab, find.look(q => ({ x: q.x - R.x, y: q.y - R.y, w: q.w, h: q.h })));
       scale = bmp.width / vw;
       surf = new Surface(Math.max(1, Math.round(R.w * scale)), Math.max(1, Math.round(R.h * scale)));
       surf.draw(bmp, Math.round(R.x * scale), Math.round(R.y * scale), surf.w, surf.h, 0, 0);
@@ -445,13 +499,16 @@ async function startRegion(tab, msg) {
     } else {
       try {
         const m = await send(tab.id, { t: 'fs.prepare', opts, region: true, rect: R });
-        pii = await scanPII(tab.id, opts, R.x, R.y, R.w, R.h);
         let cover = R.y, guard = 0;
         const end = R.y + R.h;
         while (cover < end && !job.cancel) {
           if (guard++ >= opts.maxScreens) { truncated = true; break; }   // 설정한 최대 길이에서 멈춘다
           const r = await send(tab.id, { t: 'fs.step', y: cover, regionMode: true });
-          const bmp = await shoot(tab);
+          const from = Math.max(r.y, cover), to = Math.min(r.y + m.vh, end);
+          const bmp = await shoot(tab, find.look(q => {
+            const y = q.y + r.y;
+            return y + q.h > from + 0.5 && y < to - 0.5 ? { x: q.x + r.x - R.x, y: y - R.y, w: q.w, h: q.h } : null;
+          }));
           if (!surf) { scale = bmp.width / m.vw; surf = new Surface(Math.max(1, Math.round(R.w * scale)), Math.max(1, Math.round(R.h * scale))); }
           const top = Math.max(r.y, cover), bot = Math.min(r.y + m.vh, end);
           if (bot <= top) { bmp.close(); break; }
@@ -469,12 +526,12 @@ async function startRegion(tab, msg) {
     if (range && (truncated || job.cancel)) range.h = Math.round(surf.maxY / scale);   // 다 찍지 못했으면 실제로 담긴 만큼만
     const after = pickAfter.get(tab.id) || null; pickAfter.delete(tab.id);
     const links = viewport ? await linksIn(tab.id, 'view', 'view', R.x, R.y) : await linksIn(tab.id, R.x, R.y);
-    await finish(tab, msg.kind, { surf, scale, truncated, pii, el: msg.el || null, range, after, links });
+    await finish(tab, msg.kind, { surf, scale, truncated, pii: find.within(surf.w / scale, surf.maxY / scale), scan: find.state, el: msg.el || null, range, after, links });
   } catch (e) { fail(e); }
-  finally { job = null; if (!lastError) clearBadge(); }
+  finally { job = null; if (!lastError && !waiting) clearBadge(); }
 }
 
-async function finish(tab, mode, { surf, scale, truncated, pii, el, range, after, modal, links }) {
+async function finish(tab, mode, { surf, scale, truncated, pii, scan, el, range, after, modal, links }) {
   let ctx = null;
   try { ctx = await send(tab.id, { t: 'fs.ctx' }); } catch { }
   progress(1, '···');
@@ -489,13 +546,23 @@ async function finish(tab, mode, { surf, scale, truncated, pii, el, range, after
   const thumb = await tc.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
 
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  await put({ id, createdAt: Date.now(), url: tab.url || '', title: tab.title || '', mode, width: surf.w, height: surf.maxY, scale, truncated: !!truncated, pii: pii || [], ctx, el: el || null, range: range || null, modal: !!modal, links: (links || []).filter(l => l.x + l.w > 0 && l.y + l.h > 0 && l.x < surf.w / scale && l.y < surf.maxY / scale), parts, thumb });
+  await put({ id, createdAt: Date.now(), url: tab.url || '', title: tab.title || '', mode, width: surf.w, height: surf.maxY, scale, truncated: !!truncated, pii: pii || [], scan: scan || 'fail', ctx, el: el || null, range: range || null, modal: !!modal, links: (links || []).filter(l => l.x + l.w > 0 && l.y + l.h > 0 && l.x < surf.w / scale && l.y < surf.maxY / scale), parts, thumb });
   await prune(opts.historyLimit);
   tell({ t: 'fs.done', id });
   let auto = after || opts.afterCapture;
   if (auto === 'ai' && !opts.integClaude) auto = 'ai-clip';               // 연동 없이 AI로: 편집기에서 한 장씩 복사로 시작
   if (auto === 'copy') {                                                // 바로 복사: 캡처한 탭에서 클립보드에 넣는다(크면 편집기로)
-    const why = await copyInTab(tab, canvases, surf);
+    const n = countPII(pii || []);
+    let why = canvases.length > 1 || surf.w * surf.maxY > COPY_MAX ? 'big' : '';
+    if (!why && scan === 'fail') why = 'blind';                         // 개인정보를 확인하지 못한 그림은 묻지 않고 내보내지 않는다
+    if (!why && n && !opts.autoRedact) {                                // 먼저 묻는다. 답은 fs.gateDo로 온다(서비스 워커가 잠들어도 되게 그림은 도록에서 다시 읽는다)
+      const counts = {}; for (const ty of new Set(pii.map(q => q.t))) counts[ty] = countPII(pii.filter(q => q.t === ty));
+      try { await send(tab.id, { t: 'fs.gate', id, counts }); waiting = true; badgeAsk(n); return; } catch { why = 'ask'; }
+    }
+    if (!why) {
+      if (n) cover(canvases[0], pii, scale);
+      why = await copyInTab(tab, canvases[0], n ? t('{n}곳을 가리고 복사했어요', { n }) : t('클립보드에 복사했어요'));
+    }
     if (!why) { progress(1, '✓'); setTimeout(clearBadge, 1800); return; }
     auto = 'copyfail:' + why;
   }

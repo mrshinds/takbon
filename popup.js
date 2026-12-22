@@ -7,8 +7,8 @@ let delay = 0;
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const AFTER = {
   editor: '캡처가 끝나면 편집기가 열려요. 표시하고 가린 뒤 저장하거나 복사하세요.',
-  copy: '캡처가 끝나면 클립보드에 바로 복사해요. 너무 길면 편집기를 열어요.',
-  download: '캡처가 끝나면 설정한 형식으로 바로 저장해요.',
+  copy: '클립보드에 바로 복사해요. 개인정보로 보이는 글자가 있으면 먼저 물어봐요.',
+  download: '설정한 형식으로 바로 저장해요. 개인정보로 보이는 글자가 있으면 먼저 물어봐요.',
   app: '캡처가 끝나면 Claude 앱이 가져갈 수 있게 넣어 둬요. 앱 채팅에서 「탁본 봐」라고 하세요.',
   web: '캡처가 끝나면 열린 Claude 탭(없으면 새 채팅)에 바로 넣어요.'
 };
@@ -65,11 +65,16 @@ try {
     $('#obTitle').textContent = t('보낼 캡처 {n}장', { n: Math.min(ob.tiles.length, 20) });
     $('#obSub').textContent = `${ago(ob.capturedAt || ob.createdAt)} · ${ob.title || ''}`;
     if (ob.pending) { $('#obWarn').hidden = false; $('#obWarn').textContent = t('개인정보로 보이는 글자 {n}곳을 아직 가리지 않았어요', { n: ob.pending }); }
-    $('#obSend').onclick = async () => {
-      $('#obSend').disabled = true; $('#obSend').textContent = t('넣는 중…');
+    const put = async () => {
+      $('#obRaw').hidden = true; $('#obSend').disabled = true; $('#obSend').textContent = t('넣는 중…');
       chrome.runtime.sendMessage({ t: 'fs.attachOutbox', tabId: tab.id }).catch(() => {});
       setTimeout(() => window.close(), 150);                   // 결과는 Claude 화면에 알림으로 뜬다
     };
+    if (ob.pending) {                                         // 가리지 않은 조각은 바로 넣지 않는다: 편집기에서 가리는 길을 앞에 둔다
+      $('#obSend').textContent = t('편집기에서 가리기'); $('#obRaw').hidden = false;
+      $('#obSend').onclick = () => { chrome.tabs.create({ url: chrome.runtime.getURL('editor.html?id=' + ob.recId) }); window.close(); };
+      $('#obRaw').onclick = put;
+    } else $('#obSend').onclick = put;
   }
 } catch { }
 const s = await chrome.runtime.sendMessage({ t: 'fs.status' });

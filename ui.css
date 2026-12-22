@@ -121,6 +121,8 @@ body.popup{width:320px;background:var(--sheet)}
 .outbox b{display:block;color:var(--ink);font-size:13px}
 .outbox span{display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:1px 0 6px}
 .outbox .btn{width:100%}
+.outbox .link{display:block;margin:6px auto 0;font-size:12px}
+.kinds{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 22px}
 .outbox .obwarn{margin:-2px 0 6px;font-size:11.5px;color:var(--seal-ink)}
 
 /* ---------- 편집기 ---------- */
@@ -224,6 +226,7 @@ body.editor{height:100vh;display:grid;grid-template-columns:44px minmax(0,1fr) 3
 .alert-go .btn{flex:1}
 .alert-go .link{font-size:12px;white-space:nowrap}
 .note{border-left:2px solid var(--warn);background:var(--warn-tint);color:var(--ink);padding:8px 10px;font-size:12px;margin-top:12px}
+#alerts .quiet{margin:12px 0 0;font-size:12px;color:var(--ink3)}
 #alerts{display:flex;flex-direction:column}
 #alerts:empty{display:none}
 #pdfBox .check{margin-top:6px}

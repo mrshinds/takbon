@@ -1,6 +1,7 @@
 import { DEFAULTS, getSettings, setSettings } from './settings.js';
 import { ownDownload, inboxNow, joinPath, sepOf, CAP_SPLIT, CAP_OLD, DL_SPLIT } from './inbox.js';
 import { t, loadLang, applyDom } from './i18n.js';
+import './pii.js';
 await loadLang(); applyDom();
 document.title = t('설정') + ' — ' + t('탁본');
 const f = document.querySelector('#f'), $ = q => document.querySelector(q);
@@ -10,7 +11,16 @@ async function load() {
   const s = await getSettings();
   if (s.integClaude && !(await chrome.permissions.contains(CLAUDE))) s.integClaude = false;   // 권한을 거둔 뒤면 꺼진 것으로 본다
   for (const el of f.elements) { if (!el.name) continue; if (el.type === 'checkbox') el.checked = !!s[el.name]; else el.value = s[el.name]; }
+  kinds(s.piiSkip || []);
   shows();
+}
+/* 찾을 항목: 끈 종류만 기억한다(새 종류가 생기면 저절로 켜져 있게) */
+const KINDS = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰' };
+function kinds(skip) {
+  $('#kinds').replaceChildren(...Object.keys(KINDS).filter(k => globalThis.TAKBON_PII.TYPES.includes(k)).map(k => {
+    const l = document.createElement('label'), c = document.createElement('input'), s = document.createElement('span');
+    c.type = 'checkbox'; c.value = k; c.checked = !skip.includes(k); s.textContent = t(KINDS[k]); l.className = 'check'; l.append(c, s); return l;
+  }));
 }
 /* 켜진 연동에 딸린 줄만 보인다 */
 function shows() {
@@ -42,7 +52,9 @@ async function commit(el) {
   setSettings({ [el.name]: v }).then(() => { saved(); if (el.name === 'lang') location.reload(); if (el.name === 'inboxSplit') where(v ? 'force' : 'read'); }, () => oops(t('저장하지 못했어요. 잠시 뒤 다시 바꿔 보세요.')));
 }
 f.addEventListener('change', e => {
-  const el = e.target; if (!el.name) return;
+  const el = e.target;
+  if (el.closest('#kinds')) { setSettings({ piiSkip: [...document.querySelectorAll('#kinds input')].filter(c => !c.checked).map(c => c.value) }).then(saved, () => oops(t('저장하지 못했어요. 잠시 뒤 다시 바꿔 보세요.'))); return; }
+  if (!el.name) return;
   if (el.type === 'number') { clearTimeout(timers[el.name]); timers[el.name] = setTimeout(() => commit(el), 400); }  // 화살표를 누르고 있어도 한 번만 저장
   else commit(el);
 });

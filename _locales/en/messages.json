@@ -1,12 +1,12 @@
 {
   "name": {
-    "message": "takbon — Full Page & Range Screenshot"
+    "message": "takbon — Privacy-Safe Screenshot"
   },
   "short": {
     "message": "takbon"
   },
   "desc": {
-    "message": "Capture a full page, a scrolling range or one element. Mark up, blur, save as PNG, JPG or PDF. Nothing leaves your computer."
+    "message": "Full page and scrolling screenshots that warn you about personal data before you save or copy, and hide it in one click."
   },
   "action": {
     "message": "takbon — capture this page"

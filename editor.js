@@ -1,10 +1,10 @@
 import { get, put, OUTBOX } from './db.js';
-import { getSettings, setSettings } from './settings.js';
+import { getSettings, setSettings, countPII } from './settings.js';
 import { buildPdf } from './pdf.js';
-import { PROFILES, LABEL_H, plan, cuts, findBreak, drawLabel, contextText, elementText, fmtNum, when } from './claude.js';
+import { PROFILES, LABEL_H, plan, cuts, findBreak, drawLabel, contextText, elementText, maskText, inUrl, fmtNum, when } from './claude.js';
 import { attachTo, claudeTabs, chatListInPage } from './attach.js';
 import { ownDownload, inboxNow, CAP_SPLIT, CAP_OLD, DL_SPLIT } from './inbox.js';
-import { t as T, loadLang, applyDom, lang } from './i18n.js';
+import { t as T, loadLang, applyDom } from './i18n.js';
 await loadLang(); applyDom();
 
 const $ = s => document.querySelector(s);
@@ -46,7 +46,7 @@ let tool = 'pan', color = COLORS[0], size = 4, zoom = 'fit';
 let integ = false;                               // Claude 연동(설정 › 연동)을 켰는가
 let draft = null, pendingCrop = null, cropDrag = null, lastEv = null, pan = null, textAt = null;
 const piiOff = new Set();
-let held = false;                                // 캡처한 다음=Claude로인데 개인정보 때문에 멈춘 상태
+let held = null;                                 // 내보내기 전에 멈춰 둔 일(가리지 않은 개인정보가 있을 때)
 let lastIds = [], folderPath = '', folderFirstId = null;
 const exp = { format: 'png', pdfMode: 'a4', scale: 1, stamp: false, smart: true, links: true };
 
@@ -283,7 +283,7 @@ async function applyCrop() {
   if (r.x === 0 && r.y === 0 && r.w === base.width && r.h === base.height) { toast(T('모서리나 변의 손잡이를 끌어서 남길 범위를 정해 주세요')); return; }
   const w = Math.min(r.w, base.width - r.x), h = Math.min(r.h, base.height - r.y);
   const bitmap = await createImageBitmap(base, r.x, r.y, w, h);
-  const pii = (s.pii || []).map(q => { const x0 = Math.max(q.x, r.x), y0 = Math.max(q.y, r.y), x1 = Math.min(q.x + q.w, r.x + w), y1 = Math.min(q.y + q.h, r.y + h); return x1 - x0 > 2 && y1 - y0 > 2 ? { t: q.t, x: x0 - r.x, y: y0 - r.y, w: x1 - x0, h: y1 - y0 } : null; }).filter(Boolean);
+  const pii = (s.pii || []).map(q => { const x0 = Math.max(q.x, r.x), y0 = Math.max(q.y, r.y), x1 = Math.min(q.x + q.w, r.x + w), y1 = Math.min(q.y + q.h, r.y + h); return x1 - x0 > 2 && y1 - y0 > 2 ? { t: q.t, ...(q.c ? { c: 1 } : {}), x: x0 - r.x, y: y0 - r.y, w: x1 - x0, h: y1 - y0 } : null; }).filter(Boolean);
   const o = s.off || { x: 0, y: 0 };
   pushState({ bitmap, objects: [], pii, off: { x: o.x + r.x, y: o.y + r.y } });   // 처음 그림에서 얼마나 잘려 나갔는지(PDF 링크 자리에 쓴다)
   setTool('pan'); renderBase(); stage.scrollTop = 0;
@@ -292,15 +292,16 @@ async function applyCrop() {
 $('#cropOk').onclick = applyCrop; $('#cropNo').onclick = () => setTool('pan');
 
 /* ---------- 알림: 잘린 캡처 · 개인정보 ---------- */
-const PII_NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', ip: 'IP 주소', secret: '키 · 토큰' };
+const PII_NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰' };
 function piiPending() { return parts.length && state().pii ? state().pii.filter(r => !piiOff.has(r.t)) : []; }
-function allPending() { return parts.reduce((n, p) => n + (p.states[p.idx].pii || []).filter(r => !piiOff.has(r.t)).length, 0); }
+function allPending() { return parts.reduce((n, p) => n + countPII((p.states[p.idx].pii || []).filter(r => !piiOff.has(r.t))), 0); }
 async function comeBack() {                          // 편집기 탭과 그 창을 앞으로
   if (!meTab) return;
   await chrome.tabs.update(meTab.id, { active: true }).catch(() => {});
   await chrome.windows.update(meTab.windowId, { focused: true }).catch(() => {});
 }
 function renderAlerts() {
+  if (held && !held.blind && !parts.some(p => (p.states[p.idx].pii || []).length)) held = null;   // 그사이 직접 가렸거나 잘라 냈으면 멈춤을 푼다
   const box = $('#alerts'), keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.t || document.activeElement.id : null;
   box.innerHTML = '';
   if (rec.truncated) {
@@ -310,13 +311,16 @@ function renderAlerts() {
   }
   const all = parts.length ? state().pii || [] : [];
   if (all.length) {
-    const counts = {}; for (const r of all) counts[r.t] = (counts[r.t] || 0) + 1;
+    const counts = {}; for (const ty of new Set(all.map(r => r.t))) counts[ty] = countPII(all.filter(r => r.t === ty));
     const a = document.createElement('div'); a.className = 'alert';
     const head = document.createElement('div'); head.className = 'alert-head';
-    const b = document.createElement('b'); b.textContent = T('개인정보로 보이는 글자 {n}곳', { n: all.length });
-    const go = document.createElement('button'); go.className = 'btn sm primary'; go.textContent = T('모두 가리기'); go.id = 'piiRedact';
-    go.onclick = () => applyPII('redact');
-    head.append(b, go);
+    const b = document.createElement('b'); b.textContent = T('개인정보로 보이는 글자 {n}곳', { n: countPII(all) });
+    head.append(b);
+    if (!held) {                                     // 멈춰 둔 일이 있으면 아래에서 가리면서 이어 하므로 단추를 하나만 둔다
+      const go = document.createElement('button'); go.className = 'btn sm primary'; go.textContent = T('모두 가리기'); go.id = 'piiRedact';
+      go.onclick = () => redactAll('redact', true);
+      head.append(go);
+    }
     const chips = document.createElement('div'); chips.className = 'pchips';
     for (const ty of Object.keys(counts)) {
       const c = document.createElement('button'); c.className = 'pchip' + (piiOff.has(ty) ? ' off' : '');
@@ -328,38 +332,75 @@ function renderAlerts() {
     const sub = document.createElement('p'); sub.className = 'alert-sub';
     const mz = document.createElement('button'); mz.className = 'link'; mz.textContent = T('모자이크로 가리기'); mz.onclick = () => applyPII('mosaic');
     sub.append(T('그림에 점선으로 표시했어요.') + ' ', mz);
-    a.append(head, chips, sub);
-    if (held) {                                      // 자동으로 보내다 멈췄으면 여기서 바로 이어 보낸다
-      a.classList.add('held');
-      const p = document.createElement('p'); p.className = 'alert-sub';
-      p.textContent = T('그래서 보내기 전에 멈췄어요.');
-      const row = document.createElement('div'); row.className = 'alert-go';
-      const y = document.createElement('button'); y.className = 'btn sm primary'; y.id = 'heldGo';
-      y.textContent = !integ ? T('가리고 한 장씩 복사') : where() === 'app' ? T('가리고 Claude 앱으로 보내기') : T('가리고 Claude 탭에 넣기');
-      y.onclick = () => resume(true);
-      const n = document.createElement('button'); n.className = 'link'; n.id = 'heldRaw'; n.textContent = T('그대로 보내기');
-      n.onclick = () => resume(false);
-      row.append(y, n); a.append(p, row);
-    }
+    a.append(head, chips);
+    if (held) a.append(...askRow()); else a.append(sub);
+    if (held) a.classList.add('held');
     box.appendChild(a);
-  }
+  } else if (held) {                                 // 찾지 못해서(확인 실패) 멈췄다
+    const a = document.createElement('div'); a.className = 'alert held';
+    const b = document.createElement('b'); b.textContent = T('개인정보가 있는지 확인하지 못했어요'); b.style.color = 'var(--ink)';
+    a.append(b, ...askRow());
+    box.appendChild(a);
+  } else if (rec.scan === 'fail') quiet(T('이 화면에서는 개인정보를 확인하지 못했어요. 내보내기 전에 직접 살펴봐 주세요.'), true);
+  else if (settings.detectPII && !allPending() && (rec.scan === 'ok' || rec.scan === 'part')) quiet(T((rec.pii || []).length ? '개인정보로 보이는 글자가 남아 있지 않아요. 이미지 속 글자는 직접 확인해 주세요.' : '개인정보로 보이는 글자를 찾지 못했어요. 이미지 속 글자는 직접 확인해 주세요.'));
+  if (rec.scan === 'part') quiet(T('글자가 아주 많은 페이지라 일부만 확인했어요. 내보내기 전에 직접 살펴봐 주세요.'), true);
+  function quiet(m, warn) { const n = document.createElement('p'); n.className = warn ? 'note' : 'quiet'; n.textContent = m; box.appendChild(n); }
   if (keep) { const el = box.querySelector(`[data-t="${keep}"]`) || document.getElementById(keep); if (el) el.focus(); }
   renderSendButtons();
 }
-function redactAll(kind) {                        // 나눠 담은 부분까지 전부 가리기
+/* ---------- 내보내기 전 확인 ----------
+ * 저장 · 복사 · 보내기는 모두 이 문을 지난다. 가리지 않은 개인정보가 있으면 일을 멈추고 묻는다.
+ * 「그대로」를 고르면 같은 그림 · 같은 쪽(내 컴퓨터에 저장 · 복사 / AI에 보내기)에서는 다시 묻지 않는다 */
+const passed = new Set();
+let blindOk = false;
+const mark = (zone, scope) => zone + ':' + parts.map((p, i) => scope === 'cur' && i !== cur ? '' : (p.states[p.idx].pii || []).filter(r => !piiOff.has(r.t)).map(r => [r.t, Math.round(r.x), Math.round(r.y)].join()).join(';')).join('|');
+/** job: { zone: 'file'|'ai', scope, go, raw, why, run, auto } — 지나가도 되면 true */
+function gate(job) {
+  const n = job.scope === 'cur' ? piiPending().length : allPending();
+  const blind = !n && job.auto && rec.scan === 'fail' && settings.detectPII && !blindOk;    // 찾지 못한 그림은 저절로 내보내지 않는다(직접 누른 것은 알림만)
+  if (!n && !blind) return true;
+  if (n && passed.has(mark(job.zone, job.scope))) return true;
+  held = { ...job, blind };
+  if (!piiPending().length && n) selectPart(parts.findIndex(p => (p.states[p.idx].pii || []).some(r => !piiOff.has(r.t))));   // 나눠 담은 다른 부분에 있으면 그 부분을 보인다
+  renderAlerts(); drawOverlay();
+  comeBack().then(() => { const b = $('#heldGo') || $('#heldRaw'); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest' }); } });
+  return false;
+}
+function askRow() {
+  const p = document.createElement('p'); p.className = 'alert-sub'; p.textContent = T(held.why);
+  const row = document.createElement('div'); row.className = 'alert-go';
+  const val = v => T(typeof v === 'function' ? v() : v);
+  const raw = document.createElement('button'); raw.id = 'heldRaw'; raw.textContent = val(held.raw); raw.onclick = () => resume(false);
+  if (held.blind) { raw.className = 'btn sm'; row.append(raw); return [p, row]; }
+  const go = document.createElement('button'); go.className = 'btn sm primary'; go.id = 'heldGo'; go.textContent = val(held.go); go.onclick = () => resume(true);
+  raw.className = 'link'; row.append(go, raw);
+  return [p, row];
+}
+function redactAll(kind, say) {                   // 나눠 담은 부분까지 전부 가리기
   const was = cur; let n = 0;
   for (let i = parts.length - 1; i >= 0; i--) { selectPart(i); n += applyPII(kind, true); }
   if (cur !== was) selectPart(was);
+  if (say && n) toast(T('{n}곳을 가렸어요. 되돌리려면 Ctrl+Z', { n }));
   return n;
 }
 async function resume(redact) {
-  held = false;
-  const n = redact ? redactAll('redact') : 0;
+  const job = held; if (!job) return;
+  held = null;
+  if (redact) redactAll('redact'); else if (job.blind) blindOk = true; else passed.add(mark(job.zone, job.scope));
   renderAlerts();
-  if (n) toast(T('{n}곳을 가렸어요. 되돌리려면 Ctrl+Z', { n }));
-  await autoSend();
+  await job.run();
 }
+const JOBS = {
+  save: { zone: 'file', go: '가리고 저장', raw: '그대로 저장', why: '저장하기 전에 멈췄어요.' },
+  copy: { zone: 'file', scope: 'cur', go: '가리고 복사', raw: '그대로 복사', why: '복사하기 전에 멈췄어요.' },
+  tile: { zone: 'ai', go: '가리고 한 장씩 복사', raw: '그대로 복사', why: '복사하기 전에 멈췄어요.' },
+  folder: { zone: 'ai', go: '가리고 내보내기', raw: '그대로 내보내기', why: '내보내기 전에 멈췄어요.' },
+  app: { zone: 'ai', go: '가리고 Claude 앱으로 보내기', raw: '그대로 보내기', why: '보내기 전에 멈췄어요.' },
+  tab: { zone: 'ai', go: '가리고 Claude 탭에 넣기', raw: '그대로 보내기', why: '보내기 전에 멈췄어요.' },
+  auto: { zone: 'ai', go: () => !integ ? '가리고 한 장씩 복사' : where() === 'app' ? '가리고 Claude 앱으로 보내기' : '가리고 Claude 탭에 넣기', raw: '그대로 보내기', why: '보내기 전에 멈췄어요.' }
+};
 async function autoSend() {                        // 캡처한 다음 = AI로
+  if (!gate({ ...JOBS.auto, auto: true, run: autoSend })) { switchTab('ai'); return; }
   await ensureTiles();
   if (!integ) { await comeBack(); switchTab('ai'); await copyTile(0, 6); return; }   // 연동 없이: 첫 장을 복사해 두고 한 장씩 붙이게
   if (where() === 'app') {                         // Claude 앱: 탁본 폴더에 넣어 두고 편집기에서 알린다
@@ -377,8 +418,9 @@ function applyPII(kind, quiet) {
   const objs = list.map(r => ({ type: kind, color: '#000000', size: 6, x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }));
   pushState({ bitmap: s.bitmap, objects: [...s.objects, ...objs], pii: (s.pii || []).filter(r => piiOff.has(r.t)), off: s.off });
   renderBase();
-  if (!quiet) toast(T('{n}곳을 가렸어요. 되돌리려면 Ctrl+Z', { n: list.length }));
-  return list.length;
+  const n = countPII(list);
+  if (!quiet) toast(T('{n}곳을 가렸어요. 되돌리려면 Ctrl+Z', { n }));
+  return n;
 }
 
 /* ---------- 글자 ---------- */
@@ -497,8 +539,10 @@ function fileBase() {
     .replaceAll('{title}', rec.title || host || 'capture').replaceAll('{host}', host)
     .replaceAll('{date}', `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`)
     .replaceAll('{time}', `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`);
-  return seg(name, 110);
+  return seg(clean(name), 110);
 }
+const clean = s => (settings.detectPII ? maskText(s) : s);   // 그림 밖으로 나가는 글(낙관 · 띠 · 이름)의 개인정보를 가린다
+const decodeSafe = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const toBlob = (c, type, q) => new Promise(r => c.toBlob(r, type, q));
 function sourceCanvas(i) {
   if (i === cur) return base;
@@ -519,7 +563,7 @@ function compose(i, { scale, stamp }) {
     ctx.fillStyle = '#DCE0E6'; ctx.fillRect(0, h, w, Math.max(1, u));
     ctx.fillStyle = '#3A424F'; ctx.font = `500 ${fs}px ${FONT}`; ctx.textBaseline = 'middle';
     const tail = `   |   ${T('{at} 캡처', { at: stampTime(rec.createdAt) })}`;
-    let url = rec.url || '';
+    let url = clean(rec.url || '');
     const room = w - 20 * u - ctx.measureText(tail).width;
     while (url.length > 8 && ctx.measureText(url).width > room) url = url.slice(0, -6) + '…';
     ctx.fillText(url + tail, 10 * u, h + sh / 2);
@@ -530,9 +574,11 @@ function compose(i, { scale, stamp }) {
 function linksOf(i, c) {
   if (!exp.links || !rec.links || !rec.links.length) return [];
   const p = parts[i], st = p.states[p.idx], o = st.off || { x: 0, y: 0 }, s = exp.scale;
-  const out = [];
+  const out = [], hid = st.objects.filter(q => q.type === 'redact' || q.type === 'mosaic').map(norm);
   for (const l of rec.links) {
+    if (settings.detectPII && inUrl(l.href)) continue;          // 주소에 개인정보가 든 링크는 남기지 않는다(글자를 가려도 누르면 드러난다)
     const x = (l.x * k - o.x) * s, y = (l.y * k - p.top - o.y) * s, w = l.w * k * s, h = l.h * k * s;
+    if (hid.some(q => q.x * s < x + w - 1 && (q.x + q.w) * s > x + 1 && q.y * s < y + h - 1 && (q.y + q.h) * s > y + 1)) continue;   // 가린 자리의 링크도
     const x0 = Math.max(0, x), y0 = Math.max(0, y), x1 = Math.min(c.width, x + w), y1 = Math.min(st.bitmap.height * s, y + h);
     if (x1 - x0 > 1 && y1 - y0 > 1) out.push({ x0, y0, x1, y1, uri: l.href });
   }
@@ -609,9 +655,9 @@ async function busy(btn, label, fn) {
   try { return await fn(); } catch (e) { toast(T('하지 못했어요') + ' — ' + kerr(e), 5500); } finally { btn.disabled = false; btn.innerHTML = old; running.delete(btn); if (rec) renderSendButtons(); }
 }
 
-async function save() {
+async function save(auto) {
   if (textAt) commitText();
-  if (running.has($('#save'))) return;
+  if (running.has($('#save')) || !gate({ ...JOBS.save, auto, run: save })) return;
   const name = seg($('#fname').value || fileBase(), 150);
   const sub = (settings.subfolder || '').split(/[\\/]+/).filter(x => x.trim()).map(x => seg(x)).join('/');
   await busy($('#save'), T('저장하는 중…'), async () => {
@@ -635,13 +681,15 @@ async function save() {
   });
 }
 async function copyFull() {
+  if (textAt) commitText();
+  if (!gate({ ...JOBS.copy, run: copyFull })) return;
   await busy($('#copyFull'), T('복사하는 중…'), async () => {
     const { c } = compose(cur, { scale: 1, stamp: exp.stamp });
     try { await clipWrite(await toBlob(c, 'image/png')); lastClip = 'full'; toast(T('{w}×{h} 그림을 복사했어요', { w: c.width, h: c.height }) + (parts.length > 1 ? ` (${cur + 1}/${parts.length})` : '')); }
     catch { toast(T('복사하지 못했어요. 그림이 너무 크면 자르거나 크기를 줄여 보세요'), 5000); }
   });
 }
-$('#save').onclick = save; $('#copyFull').onclick = copyFull;
+$('#save').onclick = () => save(); $('#copyFull').onclick = copyFull;
 $('#reveal').onclick = () => { if (lastIds.length) { quietReturn(); chrome.downloads.show(lastIds[0]); } };
 $('#pathCopy').onclick = async () => {
   const paths = [];
@@ -696,7 +744,7 @@ function buildTiles() {
       if (ver !== tileVer) return null;
     }
     const n = cut.length, label = withLabel && n > 1;
-    let where = ''; try { const u = new URL(rec.url); where = u.host + (u.pathname === '/' ? '' : u.pathname); } catch { }
+    let where = ''; try { const u = new URL(rec.url); where = clean(u.host + (u.pathname === '/' ? '' : decodeSafe(u.pathname))); } catch { }
     const tiles = [];
     for (let j = 0; j < n; j++) {
       const t = cut[j], h = t.y1 - t.y0, lh = label ? LABEL_H : 0;
@@ -731,7 +779,7 @@ function renderClaude() {
   if (n > 1) ts.tiles.forEach((t, i) => {
     const b = document.createElement('button'); b.className = 'tile'; b.dataset.tip = T('{n}번째 장', { n: i + 1 }) + ` · ${fmtNum(t.cssY0)}–${fmtNum(t.cssY1)}px`;
     b.setAttribute('aria-label', T('{n}번째 장으로 가기', { n: i + 1 }));
-    const img = document.createElement('img'); img.src = t.url; img.alt = '';
+    const img = document.createElement('img'); img.src = t.url; img.alt = ''; img.draggable = false;   // 끌어다 놓으면 확인을 건너뛰므로
     const s = document.createElement('span'); s.textContent = i + 1;
     b.append(img, s); b.onclick = () => scrollToTile(i);
     box.appendChild(b);
@@ -820,15 +868,14 @@ function renderSendButtons() {
   clip.textContent = n > 1 ? T('한 장씩 복사') : T('클립보드에 복사');
   clip.classList.toggle('primary', !integ); clip.classList.toggle('big', !integ);
   [sendApp, sendTab, clip, fold].forEach(b => { b.disabled = !ts || running.has(b); });
-  const pend = piiPending().length;
+  const pend = countPII(piiPending());
   $('#sendHint').textContent = pend ? T('점선으로 표시한 {n}곳을 아직 가리지 않았어요.', { n: pend }) : '';
   $('#sendHint').classList.toggle('warn', !!pend);
 }
 
 /* 1) 열린 Claude 탭에 바로 넣기 */
-function unhold() { if (held) { held = false; renderAlerts(); } }
 async function sendTab() {
-  unhold();
+  if (!gate({ ...JOBS.tab, run: sendTab })) return false;
   const btn = $('#sendTab');
   if (running.has(btn)) return false;               // 두 번 눌러도 탭을 두 개 열지 않게
   const r = await busy(btn, T('넣는 중…'), async () => {
@@ -855,11 +902,13 @@ async function sendTab() {
 }
 /* 2) 클립보드로 한 장씩 */
 async function copyTile(i, tries = 1) {
+  if (!gate({ ...JOBS.tile, run: () => copyTile(i) })) return false;
   const ts = await ensureTiles(); if (!ts) return false;
   try { await clipWrite(ts.tiles[i].blob, tries); lastClip = 'tile'; step = i; renderStepper(); if (ts.tiles.length === 1 && !$('#sendContext').checked) toast(T('{w}×{h} 그림을 복사했어요. 채팅 입력창에 붙여 넣으세요', { w: ts.tiles[i].w, h: ts.tiles[i].h }), 3200); return true; }
   catch { toast(T('복사하지 못했어요. 이 창을 한 번 누른 뒤 다시 해 보세요'), 4000); return false; }
 }
 function clipNext() {                             // Ctrl+C: 다음 장(마지막 뒤에는 설명 글)
+  if (held) return;
   if (!tileSet) { ensureTiles().then(() => copyTile(0)); return; }
   const n = tileSet.tiles.length;
   if (step >= 0 && step < n - 1) copyTile(step + 1);
@@ -922,7 +971,7 @@ async function fileTile(blob) {                    // 600KB 넘는 PNG는 JPG로
 async function exportFolder() {                    // → { firstId, path, complete } | null
   const ts = await ensureTiles(); if (!ts) return null;
   const d = new Date(), { split } = await inboxNow();   // 내보낼 때마다 새 폴더(다시 내보내도 예전 파일과 섞이지 않게)
-  const dir = `${split ? CAP_SPLIT : CAP_OLD}/${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}_${seg(rec.title || 'capture', 40)}`;
+  const dir = `${split ? CAP_SPLIT : CAP_OLD}/${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}_${seg(clean(rec.title || 'capture'), 40)}`;
   const ids = [], names = [];
   ['#folderDone', '#folderAsk', '#appDone'].forEach(q => { $(q).hidden = true; });
   for (let i = 0; i < ts.tiles.length; i++) {
@@ -944,6 +993,7 @@ async function exportFolder() {                    // → { firstId, path, compl
   return { firstId: ids[0], path: first && first.filename ? first.filename.replace(/[\\/][^\\/]+$/, '') : '', complete: done.every(d => d && d.state === 'complete') };
 }
 async function sendFolder() {
+  if (!gate({ ...JOBS.folder, run: sendFolder })) return;
   await busy($('#sendFolder'), T('내보내는 중…'), async () => {
     const r = await exportFolder(); if (!r) return;
     folderFirstId = r.firstId; folderPath = r.path;
@@ -956,7 +1006,7 @@ async function sendFolder() {
 }
 const reveal = el => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 async function sendApp() {
-  unhold();
+  if (!gate({ ...JOBS.app, run: sendApp })) return false;
   return busy($('#sendApp'), T('보내는 중…'), async () => {
     const r = await exportFolder(); if (!r) return false;
     folderFirstId = r.firstId; folderPath = r.path;
@@ -984,8 +1034,8 @@ $('#appGet').onclick = getAppExt;
 $('#appInstalled').onclick = () => { settings.appSetupDone = true; setSettings({ appSetupDone: true }); $('#appSetup').hidden = true; toast(T('이제 「Claude 앱으로 보내기」 뒤에 앱에서 「탁본 봐」라고만 하면 돼요')); };
 $('#appPath').onclick = () => folderPath ? clipText(folderPath, T('폴더 경로를 복사했어요')) : toast(T('아직 보내는 중이에요'));
 $('#appClose').onclick = () => { $('#appDone').hidden = true; };
-$('#sendClip').onclick = async () => { unhold(); await ensureTiles(); copyTile(0); };
-$('#sendFolder').onclick = () => { unhold(); sendFolder(); };
+$('#sendClip').onclick = () => copyTile(0);
+$('#sendFolder').onclick = () => sendFolder();
 $('#folderPath').onclick = () => folderPath ? clipText(folderPath, T('폴더 경로를 복사했어요')) : toast(T('아직 내보내는 중이에요'));
 $('#folderOpen').onclick = () => { if (folderFirstId != null) { quietReturn(); chrome.downloads.show(folderFirstId); } };
 $('#askSettings').onclick = () => { quietReturn(); chrome.tabs.create({ url: 'chrome://settings/downloads' }); };
@@ -1029,8 +1079,8 @@ async function init() {
   k = rec.scale || 1;
   let offY = 0;
   for (const blob of rec.parts) {
-    const bitmap = await createImageBitmap(blob), padPx = 1 * k;
-    const pii = (rec.pii || []).map(r => ({ t: r.t, x: r.x * k - padPx, y: r.y * k - padPx - offY, w: r.w * k + 2 * padPx, h: r.h * k + 2 * padPx }))
+    const bitmap = await createImageBitmap(blob), padPx = 2 * k;
+    const pii = (rec.pii || []).map(r => ({ t: r.t, ...(r.c ? { c: 1 } : {}), x: r.x * k - padPx, y: r.y * k - padPx - offY, w: r.w * k + 2 * padPx, h: r.h * k + 2 * padPx }))
       .filter(r => r.y + r.h > 0 && r.y < bitmap.height && r.x + r.w > 0 && r.x < bitmap.width);
     parts.push({ states: [{ bitmap, objects: [], pii, off: { x: 0, y: 0 } }], idx: 0, top: offY });
     offY += bitmap.height;
@@ -1077,16 +1127,10 @@ async function init() {
   document.body.dataset.ready = '1';
 
   if (auto && auto.startsWith('copyfail:')) {               // 바로 복사가 안 됐으면 편집기에서 이어 하게
-    toast(T(auto === 'copyfail:big' ? '그림이 너무 길어서 클립보드에 바로 넣지 못했어요. 「AI에 보내기」로 나눠 복사하거나 저장하세요.' : '클립보드에 바로 넣지 못했어요. 「클립보드에 복사」를 눌러 주세요.'), 6000);
-  } else if (toAi) {
-    await ensureTiles();
-    if (allPending()) {                                     // 가리지 않은 개인정보가 있으면 그대로 보내지 않고 물어본다
-      held = true; switchTab('ai'); renderAlerts();
-      await comeBack();
-      const go = $('#heldGo'); if (go) go.focus();
-      return;
-    }
-    await autoSend();                                       // 열린 Claude 탭에 넣었으면 편집기는 뒤에 남는다
-  } else if (auto === 'download') save();
+    const why = auto.slice(9);
+    if (why === 'blind' || why === 'ask') { switchTab('file'); if (gate({ ...JOBS.copy, auto: true, run: copyFull })) copyFull(); }
+    else toast(T(why === 'big' ? '그림이 너무 길어서 클립보드에 바로 넣지 못했어요. 「AI에 보내기」로 나눠 복사하거나 저장하세요.' : '클립보드에 바로 넣지 못했어요. 「클립보드에 복사」를 눌러 주세요.'), 6000);
+  } else if (toAi) await autoSend();                          // 가리지 않은 개인정보가 있으면 그 안에서 멈추고 묻는다. 열린 Claude 탭에 넣었으면 편집기는 뒤에 남는다
+  else if (auto === 'download') save(true);
 }
 init();

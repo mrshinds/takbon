@@ -1,0 +1,30 @@
+/* 찾기 규칙 시험(pii.js). 사용: node tests/pii_rules.mjs — 값은 모두 지어낸 것이다 */
+import '../pii.js';
+const { find, mask, inUrl } = globalThis.TAKBON_PII;
+const rrn = b => { const w = [2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5]; return b + (11 - [...b].reduce((n, c, i) => n + c * w[i], 0) % 11) % 10; };
+const key = p => p + 'x9Q'.repeat(9);                    // 열쇠 모양(저장소 검사에 걸리지 않게 조립한다)
+const YES = {
+  phone: ['010-1234-5678', '01012345678', '010 1234 5678', '010 - 1234 - 5678', '+82 10-1234-5678', '+82-2-1234-5678', '02-123-4567', '(02) 1234-5678', '02)1234-5678', '031-123-4567', '070-1234-5678', '0507-1234-5678', '010.1234.5678', '010–1234–5678', '011-234-5678'],
+  email: ['test.user@example.com', 'a+b@x.co.kr'], rrn: ['900101-1234567', '900101 - 1234567', rrn('900101123456')],
+  card: ['1234-5678-9012-3456', '4111 1111 1111 1111', '4111111111111111', '378282246310005'],
+  account: ['110-123-456789', '3333-01-1234567', '1000-1234-5678', '11-22-333333-44', '301-0123-4567-81'],
+  ip: ['192.168.0.14', '211.234.100.5'], secret: [key('sk' + '-ant-'), key('gh' + 'p_')]
+};
+const NO = ['2026-12-19', '2026-12-19 10:11:12', '2026-12-19-001', '12,900원', '1797646549070', '1712301234567', '버전 158.0.12.107', 'v1.2.3.4', '3.0.0.1', 'icon@2x.png', '978-89-6848-123-4', '124-81-00998', 're_engagement_campaign_title', '#1234-5678', '상품번호 2026121912345678', 'M12345678', '127.0.0.1', '010', '제 2013-서울강남-01234호', '1588-1234', '0.5.10-beta', 'https://medium.com/@user.name'];
+let n = 0, bad = 0;
+const ok = (c, ...m) => { n++; if (!c) { bad++; console.log('실패', ...m); } };
+/* 앞뒤에 다른 숫자 · 글자가 붙어도 번호 전체가 빠짐없이 덮여야 한다(일부만 가리면 나머지가 그대로 드러난다) */
+const PRE = ['', '전화 ', '1 ', '10 ', '99 ', '123 ', '2026 ', '고객 10 ', 'No.7 ', '1) '], POST = ['', ' ', '입니다', ' 12', ' 2026', '.', ', 3', ' (1)'];
+for (const [t, list] of Object.entries(YES)) for (const v of list) for (const a of PRE) for (const b of POST) {
+  if (/^[A-Za-z0-9]/.test(b.trim()) && t === 'secret') continue;
+  const s = a + v + b, cover = find(s); let left = '';
+  for (let i = a.length; i < a.length + v.length; i++) if (/[A-Za-z0-9]/.test(s[i]) && !cover.some(r => i >= r[1] && i < r[2])) left += s[i];
+  ok(!left, t, JSON.stringify(s), '남은 글자', left);
+}
+for (const s of ['여권번호 M12345678', 'Passport M123A4567']) ok(find(s).some(r => r[0] === 'passport'), s);
+for (const s of NO) ok(!find(s).length, '잘못 찾음', s, find(s).map(r => [r[0], s.slice(r[1], r[2])]));
+ok(!find('010-1234-5678', ['phone']).length, '뺀 종류'); ok(mask('2026-12-19 10:11') === '2026-12-19 10:11', '날짜는 그대로');
+ok(!/kim|1234/.test(mask('https://a.com/u?email=kim%40ex.com&token=abc1234 010-1234-5678')), '글 가리기');
+for (const [u, want] of [['mailto:hi@example.com', true], ['https://a.com/?e=k%40x.com', true], ['https://a.com/?access_token=x', true], ['https://github.com/a/commit/' + 'a1'.repeat(20), false], ['https://shop.com/p?code=123', false]]) ok(inUrl(u) === want, '주소', u);
+const t0 = performance.now(); find('a'.repeat(4e5) + ' ' + '1-'.repeat(2e5) + '1 '.repeat(2e5)); ok(performance.now() - t0 < 500, '큰 글 시간', performance.now() - t0);
+console.log(`${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);
