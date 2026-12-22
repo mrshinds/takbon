@@ -118,7 +118,7 @@
  "모두 가리기": "Hide all",
  "누르면 다시 가릴 대상에 넣어요": "Click to hide these again",
  "누르면 가릴 대상에서 빼요": "Click to keep these visible",
- "그림에 붉은 선으로 표시했어요.": "They're outlined on the image.",
+ "그림에 붉은 선으로 표시했어요.": "Outlined in red on the image.",
  "가리고 한 장씩 복사": "Hide, then copy one by one",
  "가리고 Claude 앱으로 보내기": "Hide, then send to Claude app",
  "가리고 Claude 탭에 넣기": "Hide, then add to Claude tab",
