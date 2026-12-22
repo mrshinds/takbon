@@ -2,7 +2,7 @@
 
 제출할 때 이 글을 그대로 옮겨 붙인다. 그림은 `docs/store/` 안에 있다.
 
-스토어에 올리는 zip은 `sh scripts/pack.sh`로 만든다. 이 스크립트가 `manifest.json`의 `key`를 지운다. 스토어는 `key`가 든 매니페스트를 받지 않는다. 저장소의 `key`는 압축 풀어 설치할 때 확장 ID를 고정하려고 남겨 둔다.
+스토어에 올리는 zip은 `sh scripts/pack.sh`로, 그림(shot1~5)은 `python3 scripts/site/store.py <확장 폴더>`로 만든다. 이 스크립트가 `manifest.json`의 `key`를 지운다. 스토어는 `key`가 든 매니페스트를 받지 않는다. 저장소의 `key`는 압축 풀어 설치할 때 확장 ID를 고정하려고 남겨 둔다.
 
 ## 기본 정보
 
@@ -99,7 +99,7 @@ No servers, accounts or analytics. Open source on GitHub (MIT).
 | 파일 | 크기 | 내용 |
 |---|---|---|
 | shot1.png | 1280×800 | 바로 복사하기 전에 묻는 카드 |
-| shot2.png | 1280×800 | 편집기 — 저장하기 전에 멈추고 찾은 자리를 표시 |
+| shot2.png | 1280×800 | 편집기 — 저장하기 전에 멈추고 찾은 자리와 확인하지 못한 곳을 표시 |
 | shot3.png | 1280×800 | 가린 뒤 AI에 보내기 |
 | shot4.png | 1280×800 | 범위 캡처한 결과 |
 | shot5.png | 1280×800 | 영어 화면 · 어두운 모드의 묻는 카드 |

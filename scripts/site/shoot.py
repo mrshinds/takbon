@@ -44,10 +44,12 @@ with sync_playwright() as p:
     seq('mark', 16); ed.wait_for_timeout(200); ed.screenshot(path=f'{OUTF}/mark_16.png')
     meta['save'] = center('#save'); ed.evaluate("document.querySelector('#save').click()"); ed.wait_for_timeout(400); ed.evaluate("__step(500)"); ed.screenshot(path=f'{OUTF}/held.png'); meta['go'] = center('#heldGo')
     ed.evaluate("document.querySelector('#toast').style.visibility = 'hidden'")
+    ed.evaluate("(() => { const s = document.createElement('style'); s.id = '__wait'; s.textContent = '#after, #savedRow { display: none !important; }'; document.head.append(s); })()")   # 시계를 늦춰 찍는 동안 저장이 먼저 끝난다. 저장한 뒤의 안내는 가리는 움직임 다음에 보인다
     ed.evaluate("document.querySelector('#heldGo').click()"); seq('hide', 16)
     for _ in range(60):
         if ed.evaluate("document.querySelector('#toast').classList.contains('done')"): break
         ed.wait_for_timeout(100)
+    ed.evaluate("document.querySelector('#__wait').remove()")
     ed.evaluate("(() => { const t = document.querySelector('#toast'); t.classList.remove('on'); void t.offsetWidth; t.style.visibility = ''; t.classList.add('on'); })()"); seq('done', 14)
     # 소개 페이지의 「AI에 보내기」 화면: 주문을 늘린 긴 페이지를 조각으로 나눈 모습
     long = open(f'{site}/orders.html', encoding='utf-8').read().replace('length:26', 'length:96'); open(f'{site}/orders96.html', 'w', encoding='utf-8').write(long)
