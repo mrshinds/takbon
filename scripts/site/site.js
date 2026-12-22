@@ -26,3 +26,6 @@ const set = on => { slip.classList.toggle('hid', on); hide.textContent = on ? (k
 hide.onclick = () => set(!slip.classList.contains('hid'));
 copy.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(globalThis.TAKBON_PII.mask(txt.value)); } catch { ok = false; } copy.textContent = ok ? (ko ? '복사했습니다' : 'Copied') : (ko ? '복사하지 못했습니다' : 'Could not copy'); setTimeout(() => { copy.textContent = L.copy; }, 1800); };
 look();
+/* 영상은 그림 아무 곳이나 눌러도 시작한다(크롬은 불러오기 전에는 재생 단추만 듣는다) */
+const video = $('video');
+video.addEventListener('click', e => { if (video.paused && !video.played.length) { e.preventDefault(); video.play().catch(() => {}); } });
