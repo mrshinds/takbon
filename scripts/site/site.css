@@ -16,9 +16,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero nav{position:absolute;left:0;top:0;width:33vw;display:flex;justify-content:space-between;gap:20px;align-items:center;padding:16px max(20px,3vw);font-size:16px;z-index:2}.hero nav a{text-decoration:none;display:inline-flex;align-items:center;min-height:44px}.hero nav a:hover{text-decoration:underline}
 .name{gap:10px;font-weight:780;font-size:21px;letter-spacing:-.02em}
 .hero nav span{display:flex;gap:20px}
-.say{position:absolute;left:max(20px,3vw);bottom:clamp(24px,6vh,72px);width:min(27vw,430px);z-index:1}
-.say h1{font-size:clamp(34px,3.55vw,56px);line-height:1.17;font-weight:780;letter-spacing:-.035em;text-wrap:balance;margin-bottom:18px}
-.say p{font-size:clamp(16px,1.25vw,19px);line-height:1.65;margin-bottom:26px}.say small{display:block;margin-top:14px;font-size:15px;opacity:.86}
+.say{position:absolute;left:max(20px,3vw);bottom:clamp(24px,6vh,72px);width:min(27.5vw,660px);z-index:1}
+.say h1{font-size:clamp(34px,3.55vw,86px);line-height:1.17;font-weight:780;letter-spacing:-.035em;text-wrap:balance;margin-bottom:18px}
+.say p{max-width:23em;font-size:clamp(16px,1.2vw,24px);line-height:1.6;margin-bottom:26px}.say small{display:block;margin-top:14px;font-size:15px;opacity:.86}
 #again{border:0;background:none;color:inherit;font-size:15px;min-height:44px;padding:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}#again:hover{text-decoration-thickness:2px}
 @media(max-width:1079px){.hero{height:auto;display:flex;flex-direction:column}.hero nav{position:relative;width:auto;padding-block:10px}.say{position:relative;left:auto;bottom:auto;width:auto;max-width:640px;padding:18px max(20px,4vw) 34px}.say h1{font-size:clamp(34px,8.4vw,54px)}.say p{font-size:17px}#film{position:relative;height:76vw;max-height:720px;order:1}.say{order:2}}
 /* 영상 */
