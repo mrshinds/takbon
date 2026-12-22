@@ -1,0 +1,79 @@
+{
+  "manifest_version": "0.3",
+  "name": "takbon",
+  "display_name": "탁본 takbon",
+  "version": "1.2.0",
+  "description": "크롬 확장 「탁본」에서 확인하고 내보낸 캡처를 Claude 앱에서 봅니다. View captures you checked and exported with the takbon Chrome extension.",
+  "long_description": "크롬 확장 「탁본」으로 웹페이지를 캡처하고, 편집기에서 개인정보를 확인하거나 가린 뒤 「Claude 앱으로 보내기」를 누르면 이미지(01.png…)와 화면 정보(context.md)가 탁본 폴더에 저장됩니다. 이 확장은 그 폴더를 읽기만 합니다. 채팅에 「탁본 봐」라고 입력하면 가장 최근 캡처를 가져옵니다. 네트워크는 쓰지 않습니다.\n\nCapture a web page with the takbon Chrome extension, check it and hide personal data in the editor, then press \"Send to Claude app\". The images and page info are saved to the takbon folder. This extension only reads that folder. Type \"look at my takbon capture\" in a chat to get the latest one. It uses no network.",
+  "author": {
+    "name": "mrshinds",
+    "url": "https://github.com/mrshinds"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrshinds/takbon"
+  },
+  "homepage": "https://mrshinds.github.io/takbon/",
+  "documentation": "https://github.com/mrshinds/takbon#readme",
+  "support": "https://github.com/mrshinds/takbon/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "TAKBON_DIR": "${user_config.capture_dir}",
+        "TAKBON_DOWNLOADS": "${DOWNLOADS}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "takbon_view",
+      "description": "Get the latest (or a chosen) capture: images and page info. 최근 캡처를 가져옵니다"
+    },
+    {
+      "name": "takbon_list",
+      "description": "List recent captures. 최근 캡처 목록을 보여 줍니다"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "takbon",
+      "description": "가장 최근 탁본 캡처를 가져와서 봅니다",
+      "text": "가장 최근 탁본 캡처를 takbon_view로 가져와서 봐 줘."
+    }
+  ],
+  "user_config": {
+    "capture_dir": {
+      "type": "directory",
+      "title": "캡처 폴더",
+      "description": "탁본이 캡처를 저장하는 폴더예요. 비워 두거나 그대로 두면 크롬 다운로드 위치의 탁본 · takbon 폴더를 스스로 찾아요. 못 찾을 때만 크롬 탁본 설정 페이지에 나온 「탁본 캡처」 폴더를 고르세요.",
+      "default": "${HOME}/Downloads/takbon",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=16.0.0"
+    }
+  },
+  "keywords": [
+    "takbon",
+    "탁본",
+    "screenshot",
+    "web page capture",
+    "privacy",
+    "redact",
+    "chrome extension"
+  ],
+  "license": "MIT"
+}

@@ -8,7 +8,7 @@ python3 - <<'PY'
 import json, re, subprocess, sys, zipfile
 run = lambda *a: subprocess.check_output(a, text=True)
 if run('git', 'status', '--porcelain', '--untracked-files=no').strip(): sys.exit('커밋하지 않은 변경이 있습니다. 커밋한 뒤 다시 실행하세요.')
-skip = re.compile(r'^(docs|tests|scripts)/|^\.git|^CHANGELOG\.md$')
+skip = re.compile(r'^(docs|tests|scripts|mcp)/|^server\.json$|^\.git|^CHANGELOG\.md$')
 files = [f for f in run('git', '-c', 'core.quotepath=off', 'ls-files').splitlines() if not skip.match(f)]
 mf = json.load(open('manifest.json', encoding='utf-8')); mf.pop('key', None)
 out = f"dist/takbon-{mf['version']}.zip"

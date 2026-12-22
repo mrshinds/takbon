@@ -30,7 +30,7 @@ globalThis.TAKBON_PII = (() => {
       case 'ip': {
         const o = m.split('.').map(Number);
         if (o.every(x => x < 20) || m === '127.0.0.1' || m === '0.0.0.0' || o[0] === 255) return false;   // 버전 번호 · 자기 자신 · 넷마스크
-        return !/(?:\bv|ver\.?|version|버전)[\s:]*$/i.test(text.slice(Math.max(0, at - 12), at));
+        return !/(?:\b(?:v|ver\.?|version)|버전)[\s:]*$/i.test(text.slice(Math.max(0, at - 12), at));
       }
       case 'account':
         if (n.length < 9 || DATE.test(m) || /^97[89]-/.test(m)) return false;                               // 짧은 번호 · 날짜 · ISBN

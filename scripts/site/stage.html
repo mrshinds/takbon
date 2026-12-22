@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><title>시연 영상 무대</title>
+<style>
+@font-face{font-family:P;font-weight:45 920;src:url(/fonts/PretendardVariable.woff2)}
+*{box-sizing:border-box}body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#e4dfd3;font-family:P;color:#23221e;position:relative}
+#bg,#end canvas{position:absolute;inset:0;width:1920px;height:1080px}
+#win{position:absolute;left:240px;top:44px;width:1440px;height:900px;background:#fff;overflow:hidden;outline:1px solid #a89f8a;box-shadow:10px 12px 0 rgba(60,52,36,.13)}
+#cam{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}
+#cam img{position:absolute;left:0;top:0;display:block}
+.full{width:1280px;height:800px}#page{width:1280px;height:auto}
+#pop{width:320px;outline:1px solid #c6c1b5;box-shadow:5px 6px 0 rgba(40,34,24,.14)}
+#cur{position:absolute;width:26px;height:34px;left:0;top:0;transform-origin:4px 3px}
+#cap{position:absolute;left:240px;right:240px;top:972px;font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+#end{position:absolute;inset:0;background:#e4dfd3}
+#end div{position:absolute;left:0;right:0;text-align:center}
+#nm{top:618px;font-size:84px;font-weight:780;letter-spacing:-.03em}#ln{top:738px;font-size:44px;font-weight:600;letter-spacing:-.02em}#sm{top:822px;font-size:30px;color:#6b665d}
+</style>
+<canvas id="bg" width="1920" height="1080"></canvas>
+<div id="win"><div id="cam"><img id="page"><img id="ed" class="full"><img id="pop"><svg id="cur" viewBox="0 0 26 34"><path d="M3 2v25.5l6.2-5.6 4 9.6 4.6-1.9-4-9.4h8.4z" fill="#23221e" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div></div>
+<div id="cap"></div>
+<div id="end"><canvas id="ec" width="1920" height="1080"></canvas><div id="nm"></div><div id="ln"></div><div id="sm"></div></div>
+<script type="module">
+import { SEAL } from '/seal.js';
+const q = new URLSearchParams(location.search), L = q.get('l'), D = `/shots/v_${L}/`, $ = s => document.querySelector(s);
+const TX = { ko: { c: ['웹페이지를 캡처하면', '개인정보로 보이는 글자를 찾아 표시하고', '저장하기 전에 멈추고 묻습니다', '한 번에 가리고 저장합니다'], nm: '탁본', ln: '개인정보 걱정 없는 화면 캡처', sm: '크롬 확장 프로그램 · 무료 · 오픈소스' },
+  en: { c: ['Capture a web page', 'takbon marks what looks like personal data', 'and pauses before you save', 'Hide it all, then save'], nm: 'takbon', ln: 'Privacy-Safe Screenshot', sm: 'Chrome extension · Free · Open source' } }[L];
+const M = await (await fetch(D + 'meta.json')).json(), pad = n => String(n).padStart(2, '0');
+const names = ['page', 'pop_menu', 'held', ...Array.from({ length: 13 }, (_, i) => 'pop_' + pad(i)), ...Array.from({ length: 17 }, (_, i) => 'mark_' + pad(i)), ...Array.from({ length: 16 }, (_, i) => 'hide_' + pad(i)), ...Array.from({ length: 14 }, (_, i) => 'done_' + pad(i))], I = {};
+await Promise.all(names.map(async n => { const i = new Image(); i.src = D + n + '.png'; await i.decode(); I[n] = i; }));
+await document.fonts.load('700 46px P', TX.c.join('') + TX.nm + TX.ln + TX.sm);
+/* 한지 바탕 */
+let s = 5; const R = () => (s = s * 16807 % 2147483647) / 2147483647;
+const paper = c => { const x = c.getContext('2d'); x.fillStyle = '#e7e1d3'; x.fillRect(0, 0, 1920, 1080); for (let y = 0; y < 1080; y += 6) { x.fillStyle = 'rgba(110,92,60,.035)'; x.fillRect(0, y, 1920, 1.6); }
+  for (let i = 0; i < 1100; i++) { const X = R() * 1920, Y = R() * 1080, a = R() * 6.3, l = 14 + R() * 60; x.strokeStyle = i % 3 ? 'rgba(255,252,242,.5)' : 'rgba(120,98,62,.16)'; x.lineWidth = .7 + R(); x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + Math.cos(a) * l * .5 + R() * 14, Y + Math.sin(a) * l * .5, X + Math.cos(a) * l, Y + Math.sin(a) * l); x.stroke(); } };
+paper($('#bg')); paper($('#ec')); const clean = $('#ec').getContext('2d').getImageData(0, 0, 1920, 1080);
+$('#nm').textContent = TX.nm; $('#ln').textContent = TX.ln; $('#sm').textContent = TX.sm;
+const cl = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), io = u => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u;
+/* 시각표(초): 커서와 화면을 옮기는 점들. 사이는 부드럽게 잇는다 */
+const PX = 1280 - 320 - 14, go = [PX + M.full[0], 8 + M.full[1]];
+const CUR = [[0, 700, 520], [.7, 700, 520], [1.45, ...go], [2.0, ...go], [3.0, 900, 560], [6.2, 900, 560], [6.95, ...M.save], [7.5, ...M.save], [8.25, ...M.go], [9.4, ...M.go], [10.1, 1010, 640], [13, 1010, 640]], CLICK = [1.6, 7.15, 9.1];
+const CAM = [[0, 0, 0, 1], [4.35, 0, 0, 1], [5.2, 230, 60, 1.45], [6.3, 230, 60, 1.45], [6.95, 0, 0, 1], [7.25, 0, 0, 1], [7.9, 206, 34, 1.19], [9.85, 206, 34, 1.19], [10.5, 0, 0, 1], [15, 0, 0, 1]];
+const at = (K, t) => { let i = 0; while (i < K.length - 2 && K[i + 1][0] <= t) i++; const a = K[i], b = K[i + 1], u = io(cl(t, a[0], b[0])); return a.slice(1).map((v, j) => mix(v, b[j + 1], u)); };
+const set = (el, n) => { if (el.dataset.n !== n) { el.src = I[n].src; el.dataset.n = n; } };
+const P = new Path2D(SEAL);
+window.frame = async t => {
+  const editor = t >= 3.95, end = t >= 12.1; $('#end').style.display = end ? '' : 'none';
+  if (!end) {
+    const [cx, cy, z] = at(CAM, t), k = 1.125 * z; $('#cam').style.transform = `scale(${k}) translate(${-cx}px,${-cy}px)`;
+    $('#page').style.display = $('#pop').style.display = editor ? 'none' : ''; $('#ed').style.display = editor ? '' : 'none';
+    if (!editor) {
+      set($('#page'), 'page'); const p = cl(t, 1.95, 3.65), H = I.page.naturalHeight / I.page.naturalWidth * 1280 - 800, st = Math.floor(p * 4) / 4; $('#page').style.top = -H * Math.min(1, st * 1.34) * (p < 1 ? 1 : 0) + 'px';
+      $('#pop').style.left = PX + 'px'; $('#pop').style.top = '8px'; $('#pop').style.display = t < .55 ? 'none' : ''; set($('#pop'), t < 1.7 ? 'pop_menu' : 'pop_' + pad(Math.round(p * 12)));
+    } else set($('#ed'), t < 4.5 ? 'mark_00' : t < 7.18 ? 'mark_' + pad(Math.min(16, Math.round((t - 4.5) * 30))) : t < 9.13 ? 'held' : t < 9.7 ? 'hide_' + pad(t < 9.2 ? 0 : Math.min(15, Math.round((t - 9.2) * 30))) : t < 10 ? 'hide_15' : 'done_' + pad(Math.min(13, Math.round((t - 10) * 30))));
+    const [x, y] = at(CUR, t), c = CLICK.some(v => t >= v - .08 && t < v + .06); $('#cur').style.transform = `translate(${x}px,${y}px) scale(${(c ? .84 : 1) / z ** .55})`;
+    const i = t < 4.05 ? 0 : t < 7.2 ? 1 : t < 9.15 ? 2 : 3; $('#cap').textContent = TX.c[i];
+  } else {
+    const x = $('#ec').getContext('2d'); x.putImageData(clean, 0, 0);
+    const u = cl(t, 12.35, 12.62), hit = t >= 12.62, k = hit ? 1 : mix(1.7, .97, u * u), a = hit ? 1 : u * .9; const S = 270 * k;
+    if (u > 0) { x.save(); x.globalAlpha = a; x.translate(960, 420); x.scale(S / 100, S / 100); x.translate(-50, -50); x.fillStyle = '#b23a26'; x.beginPath(); x.roundRect(1, 1, 98, 98, 9); x.fill(); x.strokeStyle = x.fillStyle = '#efe8da'; x.lineWidth = 3.6; x.strokeRect(9.5, 9.5, 81, 81); x.fill(P); if (hit) { s = 77; x.fillStyle = '#e7e1d3'; for (let i = 0; i < 420; i++) { x.globalAlpha = R() * .5; x.fillRect(R() * 100, R() * 100, .5 + R(), .4 + R() * .8); } } x.restore(); }
+    for (const [q, d] of [['#nm', 0], ['#ln', .12], ['#sm', .24]]) $(q).style.opacity = cl(t, 12.72 + d, 12.95 + d);
+  }
+  await Promise.all([...document.images].filter(i => i.src && i.offsetParent).map(i => i.decode().catch(() => {})));
+};
+window.ready = true;
+</script>

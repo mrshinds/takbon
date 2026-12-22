@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="{url}">
+<link rel="alternate" hreflang="ko" href="https://mrshinds.github.io/takbon/">
+<link rel="alternate" hreflang="en" href="https://mrshinds.github.io/takbon/en/">
+<link rel="alternate" hreflang="x-default" href="https://mrshinds.github.io/takbon/en/">
+<meta property="og:type" content="website"><meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{url}"><meta property="og:image" content="https://mrshinds.github.io/takbon/assets/og-{lang}.jpg"><meta property="og:locale" content="{locale}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{r}assets/icon.png">
+<link rel="preload" href="{r}assets/pretendard.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{r}assets/site.css">
+<script type="application/ld+json">{ld}</script>
+</head>
+<body>
+<header class="hero" id="top">
+ <canvas id="film" role="img" aria-label="{film_alt}"></canvas>
+ <nav><a class="name" href="#top"><img src="{r}assets/icon.png" width="30" height="30" alt="">{name}</a><span><a href="https://github.com/mrshinds/takbon">GitHub</a><a href="{other}" hreflang="{other_lang}" lang="{other_lang}">{other_name}</a></span></nav>
+ <div class="say"><h1>{h1}</h1><p>{lead}</p><a class="go" href="{store}">{install}</a><small>{free}</small><button id="again" type="button">{again}</button></div>
+</header>
+<main>
+<section class="w first"><h2>{why_h}</h2><p>{why}</p>
+ <video controls muted playsinline preload="none" width="1920" height="1080" poster="{r}assets/takbon-{lang}.jpg" src="{r}assets/takbon-{lang}.mp4" aria-label="{video_alt}"></video>
+ <p class="note">{video_note}</p></section>
+
+<section class="well"><div class="w try">
+ <div><h2>{try_h}</h2><p>{try_p}</p>
+  <div class="slip"><pre id="under" aria-hidden="true"></pre><textarea id="txt" spellcheck="false" autocomplete="off" aria-label="{try_label}">{sample}</textarea></div>
+  <div class="row"><p id="found" role="status"></p><button type="button" class="b" id="hide">{hide}</button><button type="button" class="b q" id="copy">{copy}</button></div></div>
+ <div class="lists"><h3>{yes_h}</h3><ul>{yes}</ul><h3>{no_h}</h3><ul class="no">{no}</ul><p>{no_p}</p></div>
+</div></section>
+
+<section class="w ai"><div><h2>{ai_h}</h2>{ai}</div>
+ <figure><img src="{r}assets/ai-{lang}.webp" width="1770" height="1140" loading="lazy" alt="{ai_alt}"><figcaption>{ai_cap}</figcaption></figure></section>
+
+<section class="w ways"><h2>{ways_h}</h2><table><tbody>{ways}</tbody></table><p>{save}</p></section>
+
+<section class="w priv"><h2>{priv_h}</h2><dl>{priv}</dl></section>
+
+<section class="well"><div class="w faq"><h2>{faq_h}</h2><dl>{faq}</dl></div></section>
+</main>
+<footer><div class="w"><img src="{r}assets/icon.png" width="76" height="76" alt=""><div><h2>{end_h}</h2><p>{end_p}</p><a class="go" href="{store}">{install}</a></div>
+ <ul>{links}</ul></div></footer>
+<script src="{r}assets/pii.js"></script>
+<script type="module" src="{r}assets/site.js"></script>
+</body>
+</html>

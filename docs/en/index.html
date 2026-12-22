@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>takbon — Privacy-Safe Screenshot | Chrome extension</title>
+<meta name="description" content="A free Chrome extension that looks for text that seems to be personal data before you save, copy or send a screenshot to an AI chat, and hides it in one click.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://mrshinds.github.io/takbon/en/">
+<link rel="alternate" hreflang="ko" href="https://mrshinds.github.io/takbon/">
+<link rel="alternate" hreflang="en" href="https://mrshinds.github.io/takbon/en/">
+<link rel="alternate" hreflang="x-default" href="https://mrshinds.github.io/takbon/en/">
+<meta property="og:type" content="website"><meta property="og:title" content="takbon — Privacy-Safe Screenshot | Chrome extension"><meta property="og:description" content="A free Chrome extension that looks for text that seems to be personal data before you save, copy or send a screenshot to an AI chat, and hides it in one click."><meta property="og:url" content="https://mrshinds.github.io/takbon/en/"><meta property="og:image" content="https://mrshinds.github.io/takbon/assets/og-en.jpg"><meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.png">
+<link rel="preload" href="../assets/pretendard.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://mrshinds.github.io/takbon/#app",
+   "name": "takbon (탁본)",
+   "alternateName": [
+    "탁본",
+    "takbon — Privacy-Safe Screenshot",
+    "탁본 — 개인정보 걱정 없는 화면 캡처"
+   ],
+   "description": "A free Chrome extension that looks for text that seems to be personal data before you save, copy or send a screenshot to an AI chat, and hides it in one click.",
+   "applicationCategory": "BrowserApplication",
+   "applicationSubCategory": "Screenshot",
+   "operatingSystem": "Google Chrome",
+   "softwareVersion": "3.2.0",
+   "inLanguage": [
+    "ko",
+    "en"
+   ],
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "KRW"
+   },
+   "license": "https://opensource.org/license/mit",
+   "url": "https://mrshinds.github.io/takbon/en/",
+   "downloadUrl": "https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb",
+   "installUrl": "https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb",
+   "sameAs": [
+    "https://github.com/mrshinds/takbon",
+    "https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb"
+   ],
+   "image": "https://mrshinds.github.io/takbon/assets/og-en.jpg",
+   "author": {
+    "@type": "Person",
+    "name": "mrshinds",
+    "url": "https://github.com/mrshinds"
+   },
+   "featureList": [
+    "Full page",
+    "Range",
+    "Visible area",
+    "Element",
+    "Emails, IP addresses, API keys and tokens",
+    "Card numbers and account numbers",
+    "Phone numbers in Korean formats",
+    "Korean resident ID and passport numbers"
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "inLanguage": "en",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Can it hide personal data in screenshots automatically?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. takbon asks before you save or copy, and “Hide and save” covers everything it found. Turn on “Always hide automatically” in Settings to skip the question."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Are my screenshots uploaded anywhere?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. There is no server. Captures and settings are stored only on your computer, and an image leaves it only when you copy or send it yourself."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do I redact a screenshot before pasting it into ChatGPT or Claude?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Capture the page with takbon and copy it from “Send to AI” in the editor. If something still looks like personal data, takbon stops and asks before you copy."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Why does text get blurry when I paste a long screenshot into ChatGPT?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "AI chats shrink tall images before reading them. takbon splits the image between lines of text so the letters keep their size."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Why solid black instead of blur?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Blurred or pixelated text can sometimes be recovered. A solid cover leaves nothing of the original letters. Pixelate is still there as a tool."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it work outside Korea?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone and ID formats are Korean for now."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is it free?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. It is a personal open-source project under the MIT license, and anyone can read the code on GitHub."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which browsers does it support?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "It is tested on Chrome. Chrome does not allow extensions to capture its settings pages, the Chrome Web Store or the new tab page."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "VideoObject",
+   "name": "Privacy-safe screenshots",
+   "description": "A 15-second video: takbon captures an orders page, hides the 61 spots it found in one click, and saves the image",
+   "thumbnailUrl": "https://mrshinds.github.io/takbon/assets/takbon-en.jpg",
+   "contentUrl": "https://mrshinds.github.io/takbon/assets/takbon-en.mp4",
+   "uploadDate": "2026-12-22",
+   "duration": "PT15S"
+  }
+ ]
+}</script>
+</head>
+<body>
+<header class="hero" id="top">
+ <canvas id="film" role="img" aria-label="Paper is laid over a stone and dabbed with ink until an orders page appears. Phone numbers and emails are inked over, then a red seal is stamped."></canvas>
+ <nav><a class="name" href="#top"><img src="../assets/icon.png" width="30" height="30" alt="">takbon</a><span><a href="https://github.com/mrshinds/takbon">GitHub</a><a href="../" hreflang="ko" lang="ko">한국어</a></span></nav>
+ <div class="say"><h1>Privacy-safe screenshots</h1><p>Before you save or send a capture, takbon finds the emails, card numbers and account numbers you didn’t notice, and hides them in one click.</p><a class="go" href="https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb">Add to Chrome</a><small>Free · Open source · No account</small><button id="again" type="button">Replay</button></div>
+</header>
+<main>
+<section class="w first"><h2>A screenshot often shows more than you meant to share</h2><p>Captures made at work tend to carry someone else’s contact details or account number along with them. Before you save, copy or send a capture to an AI chat, takbon pauses and shows you where the text that looks like personal data is.</p>
+ <video controls muted playsinline preload="none" width="1920" height="1080" poster="../assets/takbon-en.jpg" src="../assets/takbon-en.mp4" aria-label="A 15-second video: takbon captures an orders page, hides the 61 spots it found in one click, and saves the image"></video>
+ <p class="note">15 seconds, no sound. The shop, orders and contacts on screen are made up.</p></section>
+
+<section class="well"><div class="w try">
+ <div><h2>Paste some text to see what it finds</h2><p>This page runs the same rules as the extension. Edit the text below or paste your own. What you type stays on this page.</p>
+  <div class="slip"><pre id="under" aria-hidden="true"></pre><textarea id="txt" spellcheck="false" autocomplete="off" aria-label="Text to check for personal data">Yeonwoo Paper, order 1042 (2026-12-22)
+Ship to: Garam Han, +82 10-2000-1000
+Email: garam10@example.com
+Refund account: 110-200-100000
+Address: 12 Meokgol-ro, 3F, Solbit
+Server: 203.0.113.24</textarea></div>
+  <div class="row"><p id="found" role="status"></p><button type="button" class="b" id="hide">Hide all</button><button type="button" class="b q" id="copy">Copy redacted text</button></div></div>
+ <div class="lists"><h3>What it finds</h3><ul><li><b>Emails, IP addresses, API keys and tokens</b><span>In any language</span></li><li><b>Card numbers and account numbers</b><span>Dates are left alone</span></li><li><b>Phone numbers in Korean formats</b><span>010-…, local numbers and +82</span></li><li><b>Korean resident ID and passport numbers</b><span>Other countries’ ID formats are not covered yet</span></li></ul><h3>What it misses</h3><ul class="no"><li><b>Names and postal addresses</b><span>They stay visible in the text on this page too</span></li><li><b>Text inside images</b><span>Photos and scanned documents</span></li><li><b>Embeds from other sites</b><span>Frames loaded from another domain</span></li></ul><p>It works by pattern, so it can miss things or flag the wrong text. Look over important captures before you share them.</p></div>
+</div></section>
+
+<section class="w ai"><div><h2>Check it yourself before you show it to AI</h2><p>Tools that let AI look at your screen are handy, but they see everything on it. With takbon a person checks first and hands over only what should be seen.</p><p>AI chats such as ChatGPT, Claude and Gemini shrink tall images, so the text blurs. takbon finds rows without text and splits the capture into pieces of at most 2000 px per side. Copy them one by one or export them to a folder.</p><p>If you use the Claude desktop app, turn on the integration and type “look at my takbon capture” in a chat. The connector reads only the captures you exported from the editor.</p></div>
+ <figure><img src="../assets/ai-en.webp" width="1770" height="1140" loading="lazy" alt="The takbon editor splitting a long orders list into three images, with phones, emails and account numbers hidden"><figcaption>A page with 96 orders, hidden and split into three images.</figcaption></figure></section>
+
+<section class="w ways"><h2>Four ways to capture</h2><table><tbody><tr><th scope="row">Full page</th><td>Top to bottom as one image. Sticky headers appear once, and lazy images are loaded first.</td><td>Alt+Shift+F</td></tr><tr><th scope="row">Range</th><td>Click where it starts, scroll, then click where it ends. The guide snaps to image, table and paragraph edges.</td><td>Alt+Shift+D</td></tr><tr><th scope="row">Visible area</th><td>Set a delay to capture menus that appear on hover.</td><td>Alt+Shift+V</td></tr><tr><th scope="row">Element</th><td>Pick a single table or card.</td><td>Alt+Shift+E</td></tr></tbody></table><p>Crop, mark up and add text in the editor, then save as PNG, JPG or PDF. Links on the page stay clickable in the PDF.</p></section>
+
+<section class="w priv"><h2>Captures stay on your computer</h2><dl><div><dt>There is no server</dt><dd>Finding and hiding personal data both happen on your computer. No account, no usage statistics.</dd></div><div><dt>The text it finds is never stored</dt><dd>takbon remembers only where it is.</dd></div><div><dt>It reads only the tab you capture</dt><dd>It does not ask for access to every site when you install it.</dd></div><div><dt>It covers instead of blurring</dt><dd>Hidden spots are solid black, and links under them in PDFs and personal data in file names are removed too.</dd></div></dl></section>
+
+<section class="well"><div class="w faq"><h2>Questions</h2><dl><div><dt>Can it hide personal data in screenshots automatically?</dt><dd>Yes. takbon asks before you save or copy, and “Hide and save” covers everything it found. Turn on “Always hide automatically” in Settings to skip the question.</dd></div><div><dt>Are my screenshots uploaded anywhere?</dt><dd>No. There is no server. Captures and settings are stored only on your computer, and an image leaves it only when you copy or send it yourself.</dd></div><div><dt>How do I redact a screenshot before pasting it into ChatGPT or Claude?</dt><dd>Capture the page with takbon and copy it from “Send to AI” in the editor. If something still looks like personal data, takbon stops and asks before you copy.</dd></div><div><dt>Why does text get blurry when I paste a long screenshot into ChatGPT?</dt><dd>AI chats shrink tall images before reading them. takbon splits the image between lines of text so the letters keep their size.</dd></div><div><dt>Why solid black instead of blur?</dt><dd>Blurred or pixelated text can sometimes be recovered. A solid cover leaves nothing of the original letters. Pixelate is still there as a tool.</dd></div><div><dt>Does it work outside Korea?</dt><dd>Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone and ID formats are Korean for now.</dd></div><div><dt>Is it free?</dt><dd>Yes. It is a personal open-source project under the MIT license, and anyone can read the code on GitHub.</dd></div><div><dt>Which browsers does it support?</dt><dd>It is tested on Chrome. Chrome does not allow extensions to capture its settings pages, the Chrome Web Store or the new tab page.</dd></div></dl></div></section>
+</main>
+<footer><div class="w"><img src="../assets/icon.png" width="76" height="76" alt=""><div><h2>Takbon is the Korean word for a stone rubbing</h2><p>It lifts a web page onto one sheet and keeps other people’s details under the ink.</p><a class="go" href="https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb">Add to Chrome</a></div>
+ <ul><li><a href="https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb">Chrome Web Store</a></li><li><a href="https://github.com/mrshinds/takbon">GitHub repository</a></li><li><a href="https://github.com/mrshinds/takbon/blob/main/PRIVACY.md">Privacy policy</a></li><li><a href="https://github.com/mrshinds/takbon/blob/main/CHANGELOG.md">Changelog (Korean)</a></li><li><a href="https://github.com/mrshinds/takbon/issues">Questions and bug reports</a></li><li><a href="https://fairy.hada.io/@takbon">Sponsor on Fairy</a></li></ul></div></footer>
+<script src="../assets/pii.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</body>
+</html>

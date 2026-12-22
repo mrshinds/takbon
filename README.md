@@ -8,7 +8,11 @@
 - Claude 연동과 수신함 폴더 기능은 기본으로 꺼져 있습니다.
 - MIT 라이선스로 공개한 개인 오픈소스 프로젝트입니다.
 
-[English](#english) · [개인정보 처리방침](PRIVACY.md) · [변경 이력](CHANGELOG.md)
+![탁본으로 주문 관리 페이지를 캡처하고, 찾은 개인정보를 한 번에 가린 뒤 저장하는 모습](docs/assets/takbon-ko.gif)
+
+화면 속 가게와 주문, 연락처는 모두 지어낸 것입니다.
+
+[소개 페이지](https://mrshinds.github.io/takbon/) · [English](#english) · [개인정보 처리방침](PRIVACY.md) · [변경 이력](CHANGELOG.md)
 
 ## 기능
 
@@ -37,7 +41,7 @@
 
 두 기능 모두 기본으로 꺼져 있습니다.
 
-- **Claude 연동**: 캡처를 열려 있는 claude.ai 채팅에 바로 첨부하거나 PC용 Claude 앱으로 보냅니다. 켤 때 claude.ai 접근 권한을 요청합니다. PC 앱으로 보내려면 설정에서 받은 `takbon.mcpb`를 Claude 앱 설정 › 확장 프로그램에 끌어다 놓고, 앱 채팅에서 「탁본 봐」라고 입력합니다. 앱 확장은 캡처 폴더를 읽기만 하고 네트워크를 쓰지 않습니다(`app/takbon.mcpb`의 `server/index.js`).
+- **Claude 연동**: 캡처를 열려 있는 claude.ai 채팅에 바로 첨부하거나 PC용 Claude 앱으로 보냅니다. 켤 때 claude.ai 접근 권한을 요청합니다. PC 앱으로 보내려면 설정에서 받은 `takbon.mcpb`를 Claude 앱 설정 › 확장 프로그램에 끌어다 놓고, 앱 채팅에서 「탁본 봐」라고 입력합니다. 앱 확장은 캡처 폴더를 읽기만 하고 네트워크를 쓰지 않습니다([코드](mcp/server/index.js)).
 - **수신함 폴더로 나눠 넣기**: 크롬 다운로드 위치가 「…수신함」으로 끝나는 폴더이면 탁본 캡처는 `탁본\`에, 그 밖의 다운로드는 `다운로드\`에 나눠 저장합니다. 이 기능을 켜 둔 동안에는 크롬의 모든 다운로드 파일 이름을 탁본이 정합니다.
 
 ## 권한
@@ -68,7 +72,11 @@
 ```
 node tests/pii_rules.mjs                          # 개인정보 찾기 규칙
 python3 tests/privacy.py . <결과 폴더>             # 내보내는 길마다 확인 · 가리기(크롬 필요)
+python3 tests/motion.py . <결과 폴더>              # 움직임(크롬 필요)
+python3 tests/mcp.py                              # Claude 앱 확장
 sh scripts/pack.sh                                # 스토어에 올릴 zip
+python3 scripts/pack_mcp.py                       # Claude 앱 확장 묶음(app/takbon.mcpb)
+python3 scripts/site/build.py                     # 소개 페이지(docs/)
 ```
 
 ## 후원
@@ -79,11 +87,13 @@ sh scripts/pack.sh                                # 스토어에 올릴 zip
 
 ## English
 
-takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or a single element as one image — like lifting an inscription from stone onto a sheet of paper. Mark it up, hide personal data, and save it as PNG, JPG or PDF. Nothing leaves your computer.
+takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or a single element as one image — like lifting an inscription from stone onto a sheet of paper. Mark it up, hide personal data, and save it as PNG, JPG or PDF. Nothing leaves your computer. See the [introduction page](https://mrshinds.github.io/takbon/en/) for a 15-second video and a box to try the detection rules.
+
+![Capturing an orders page with takbon, hiding the personal data it found in one click, and saving](docs/assets/takbon-en.gif)
 
 **Capture** — Full page (Alt+Shift+F) with sticky headers shown once, lazy images loaded, and open dialogs expanded to their full length. Range (Alt+Shift+D): click to start, scroll, click to end; the guide snaps to image, table and paragraph edges. Visible area (Alt+Shift+V) with an optional 3/5/10 s delay. Element (Alt+Shift+E). Full page → copy (assign your own key).
 
-**Checks before sharing** — If a capture seems to contain personal data, takbon pauses before you save, copy or send it to an AI chat, and hides everything in one click. It looks for phone numbers, emails, Korean resident IDs, card, account and passport numbers, IP addresses, API keys and tokens. Hidden areas are covered with solid black, links under them are removed from PDFs, and file names and source stamps are cleaned too. Turn on “Always hide automatically” to skip the question. Everything runs on your computer, and only positions are kept, never the text. It works by pattern, so it can miss things: text inside images, embeds from other sites, names and postal addresses are not detected.
+**Checks before sharing** — If a capture seems to contain personal data, takbon pauses before you save, copy or send it to an AI chat, and hides everything in one click. It looks for emails, card and account numbers, IP addresses, API keys and tokens, and for phone, resident ID and passport numbers in Korean formats. Hidden areas are covered with solid black, links under them are removed from PDFs, and file names and source stamps are cleaned too. Turn on “Always hide automatically” to skip the question. Everything runs on your computer, and only positions are kept, never the text. It works by pattern, so it can miss things: text inside images, embeds from other sites, names and postal addresses are not detected.
 
 **Editor** — Crop, pen, highlighter, shapes, arrows, text, numbered steps, pixelate, black out. Undo, Ctrl+S to save.
 

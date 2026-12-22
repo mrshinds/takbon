@@ -21,6 +21,8 @@ for (const [t, list] of Object.entries(YES)) for (const v of list) for (const a 
   for (let i = a.length; i < a.length + v.length; i++) if (/[A-Za-z0-9]/.test(s[i]) && !cover.some(r => i >= r[1] && i < r[2])) left += s[i];
   ok(!left, t, JSON.stringify(s), '남은 글자', left);
 }
+for (const s of ['Server: 203.0.113.24', 'driver 203.0.113.24', '서버 203.0.113.24', 'DB server:10.20.30.40']) ok(find(s).some(r => r[0] === 'ip'), '서버 주소', s);   // server의 ver를 버전 표시로 읽지 않는다
+for (const s of ['ver 158.0.12.107', 'Version: 158.0.12.107', 'v158.0.12.107']) ok(!find(s).length, '버전 번호', s);
 for (const s of ['여권번호 M12345678', 'Passport M123A4567']) ok(find(s).some(r => r[0] === 'passport'), s);
 for (const s of NO) ok(!find(s).length, '잘못 찾음', s, find(s).map(r => [r[0], s.slice(r[1], r[2])]));
 ok(!find('010-1234-5678', ['phone']).length, '뺀 종류'); ok(mask('2026-12-19 10:11') === '2026-12-19 10:11', '날짜는 그대로');

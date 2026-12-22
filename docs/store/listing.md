@@ -43,10 +43,10 @@ ChatGPT · Claude · Gemini 같은 AI 채팅에 화면을 보여 줄 때, 보여
 
 ## 자세한 설명 — English
 
-Screenshots often carry someone else's phone number, email or account number without you noticing. Before you save, copy or send a capture to an AI chat, takbon looks for text that seems to be personal data, tells you, and hides it in one click. Everything runs on your computer.
+Screenshots often carry someone else's email, card number or account number without you noticing. Before you save, copy or send a capture to an AI chat, takbon looks for text that seems to be personal data, tells you, and hides it in one click. Everything runs on your computer.
 
 ■ Checks before you share
-· Pauses when it finds phone numbers, emails, Korean resident IDs, card, account or passport numbers, IP addresses, API keys or tokens.
+· Pauses when it finds emails, card or account numbers, IP addresses, API keys or tokens, and phone, resident ID or passport numbers in Korean formats.
 · “Hide and save” covers them all, then saves. Turn on “Always hide automatically” to skip the question.
 · Covers with solid black, not blur. Links under hidden areas are removed from PDFs, and file names are cleaned too.
 · Only positions are kept, never the text.
