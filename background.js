@@ -1,3 +1,4 @@
+import { sealSvg } from './seal.js';
 import { put, prune, get, OUTBOX } from './db.js';
 import { getSettings, countPII } from './settings.js';
 import { attachTo } from './attach.js';
@@ -226,12 +227,12 @@ async function copyInTab(tab, canvas, msg) {
     const blob = await canvas.convertToBlob({ type: 'image/png' });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [btoa(bin), msg, `${canvas.width}×${canvas.height}`], func: async (b64, msg, size) => {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [btoa(bin), msg, `${canvas.width}×${canvas.height}`, sealSvg(24)], func: async (b64, msg, size, seal) => {
       try {
         const raw = atob(b64), u = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([u], { type: 'image/png' }) })]);
         const host = document.createElement('div'), sh = host.attachShadow({ mode: 'closed' });   // 페이지 스타일과 섞이지 않게
-        sh.innerHTML = `<style>div{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#25231f;color:#f4f1ea;font:500 13px/1.4 system-ui,sans-serif;padding:9px 14px;border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.2);transition:opacity .2s}span{opacity:.6;margin-left:8px;font-variant-numeric:tabular-nums}</style><div>${msg}<span>${size}</span></div>`;
+        sh.innerHTML = `<style>div{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#25231f;color:#f4f1ea;font:500 13px/1.4 system-ui,sans-serif;padding:7px 14px 7px 8px;border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.2);transition:opacity .2s;display:flex;align-items:center}svg{flex:none;margin-right:9px;animation:p .3s cubic-bezier(.5,0,.9,.6) backwards}@keyframes p{0%{transform:scale(1.9);opacity:0}55%{transform:scale(.93);opacity:1}}@media (prefers-reduced-motion:reduce){svg{animation:none}}span{opacity:.6;margin-left:8px;font-variant-numeric:tabular-nums}</style><div>${seal}${msg}<span>${size}</span></div>`;
         document.documentElement.appendChild(host);
         setTimeout(() => { sh.querySelector('div').style.opacity = '0'; setTimeout(() => host.remove(), 250); }, 1800);
         return '';

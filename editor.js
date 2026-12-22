@@ -5,6 +5,7 @@ import { PROFILES, LABEL_H, plan, cuts, findBreak, drawLabel, contextText, eleme
 import { attachTo, claudeTabs, chatListInPage } from './attach.js';
 import { ownDownload, inboxNow, CAP_SPLIT, CAP_OLD, DL_SPLIT } from './inbox.js';
 import { t as T, loadLang, applyDom } from './i18n.js';
+import { still, sweep } from './rubbing.js';
 await loadLang(); applyDom();
 
 const $ = s => document.querySelector(s);
@@ -55,7 +56,8 @@ const part = () => parts[cur];
 const state = () => part().states[part().idx];
 function pushState(s) { const p = part(); p.states.length = p.idx + 1; p.states.push(s); p.idx++; syncHist(); changed(); }
 function syncHist() { $('#undo').disabled = !parts.length || part().idx === 0; $('#redo').disabled = !parts.length || part().idx >= part().states.length - 1; }
-function toast(m, ms = 2600) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
+/** done = 저장 · 복사를 마친 알림: 작은 낙관을 찍는다 */
+function toast(m, ms = 2600, done = false) { const t = $('#toast'); t.textContent = m; if (done) { const i = document.createElement('i'); i.className = 'stamp'; t.prepend(i); } t.classList.toggle('done', done); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
 
 /* ---------- 그리기 ---------- */
 const norm = o => ({ x: Math.min(o.x0, o.x1), y: Math.min(o.y0, o.y1), w: Math.abs(o.x1 - o.x0), h: Math.abs(o.y1 - o.y0) });
@@ -142,7 +144,8 @@ function drawOverlay() {
   octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ov.width, ov.height);
   if (!parts.length) return;
   const pii = piiPending(), cutsHere = showCuts() ? tileSet.tiles.map((t, i) => ({ t, i })).filter(({ t, i }) => i > 0 && t.part === cur) : [];
-  if (!draft && !pendingCrop && !pii.length && !cutsHere.length) return;
+  if (ink && (ink.s !== state() || performance.now() - ink.t0 > ink.ms)) ink = null;       // 그사이 되돌리거나 고쳤으면 움직임을 버린다
+  if (!draft && !pendingCrop && !pii.length && !cutsHere.length && !ink) return;
   const br = base.getBoundingClientRect(), or = ov.getBoundingClientRect(), d = devicePixelRatio || 1, z = br.width / base.width;
   octx.setTransform(z * d, 0, 0, z * d, (br.left - or.left) * d, (br.top - or.top) * d);
   if (cutsHere.length && !pendingCrop) {                 // Claude에 보낼 때 나뉘는 자리
@@ -160,12 +163,49 @@ function drawOverlay() {
     octx.restore();
   }
   if (pii.length && !pendingCrop) {
-    octx.save(); octx.setLineDash([5 / z, 3 / z]); octx.lineWidth = 1.5 / z; octx.strokeStyle = '#b8402c'; octx.fillStyle = 'rgba(184,64,44,.14)';
-    for (const r of pii) { octx.fillRect(r.x, r.y, r.w, r.h); octx.strokeRect(r.x, r.y, r.w, r.h); }
+    octx.save();
+    for (const r of pii) outline(r, z, ink && ink.at.has(r) ? inkAt(r, 240) : 1);
+    octx.restore();
+  }
+  if (ink && ink.old) {                                  // 그림은 이미 가려졌다. 화면에서만 가리기 전 모습 위로 먹이 지나간다
+    octx.save();
+    ink.old.forEach(({ r, c }, i) => {
+      const p = inkAt(r, 200); if (p >= 1) return;
+      octx.drawImage(c, r.x, r.y, r.w, r.h); outline(r, z, 1); sweep(octx, r.x, r.y, r.w, r.h, p, i, '#111418');
+    });
     octx.restore();
   }
   if (pendingCrop) drawCropFrame(z);
   else if (draft) drawObj(octx, draft, true);
+}
+/** 인주로 두른 테두리. p = 어디까지 그었는가(0–1) */
+function outline(r, z, p) {
+  const L = 2 * (r.w + r.h), q = p * p * (3 - 2 * p);
+  octx.fillStyle = `rgba(184,64,44,${.12 * p})`; octx.fillRect(r.x, r.y, r.w, r.h);
+  if (!q) return;
+  octx.strokeStyle = '#b8402c'; octx.lineWidth = 1.5 / z; octx.lineJoin = 'round'; octx.setLineDash(p < 1 ? [L * q, L] : []);
+  octx.beginPath(); octx.rect(r.x, r.y, r.w, r.h); octx.stroke();
+}
+/* ---------- 움직임 ----------
+ * ink = { s: 이 움직임이 속한 상태, t0, ms, at: 상자 → 늦게 시작하는 만큼(ms), old: 가리기 전 조각(가릴 때만) }
+ * 몇 곳이든 모두 0.5초 안에 끝난다. 그림 · 저장 · 복사는 움직임을 기다리지 않는다 */
+let ink = null;
+const inkAt = (r, ms) => Math.min(1, Math.max(0, (performance.now() - ink.t0 - ink.at.get(r)) / ms));
+function inkStart(list, old) {
+  if (still() || document.hidden || !list.length) return;
+  const by = [...list].sort((a, b) => a.y - b.y || a.x - b.x);
+  ink = { s: state(), t0: performance.now(), ms: 480, at: new Map(by.map((r, i) => [r, i / by.length * 220])), old };
+  const tick = () => { if (!ink) return; drawOverlay(); requestAnimationFrame(tick); };
+  tick();
+}
+/** 지금 화면에 보이는 곳의 가리기 전 조각 */
+function peel(list) {
+  const b = base.getBoundingClientRect(), v = stage.getBoundingClientRect(), z = b.height / base.height;
+  return list.filter(r => b.top + (r.y + r.h) * z > v.top && b.top + r.y * z < v.bottom && r.w >= 1 && r.h >= 1).slice(0, 160).map(r => {
+    const c = document.createElement('canvas'); c.width = Math.ceil(r.w); c.height = Math.ceil(r.h);
+    c.getContext('2d').drawImage(base, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+    return { r, c };
+  });
 }
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 /** 갤러리·PPT식 자르기 틀: 바깥은 어둡게, 3등분 안내선, 모서리·변 손잡이 */
@@ -331,7 +371,7 @@ function renderAlerts() {
     }
     const sub = document.createElement('p'); sub.className = 'alert-sub';
     const mz = document.createElement('button'); mz.className = 'link'; mz.textContent = T('모자이크로 가리기'); mz.onclick = () => applyPII('mosaic');
-    sub.append(T('그림에 점선으로 표시했어요.') + ' ', mz);
+    sub.append(T('그림에 붉은 선으로 표시했어요.') + ' ', mz);
     a.append(head, chips);
     if (held) a.append(...askRow()); else a.append(sub);
     if (held) a.classList.add('held');
@@ -378,8 +418,7 @@ function askRow() {
 }
 function redactAll(kind, say) {                   // 나눠 담은 부분까지 전부 가리기
   const was = cur; let n = 0;
-  for (let i = parts.length - 1; i >= 0; i--) { selectPart(i); n += applyPII(kind, true); }
-  if (cur !== was) selectPart(was);
+  for (const i of [...parts.keys()].filter(i => i !== was).concat(was)) { if (i !== cur) selectPart(i); n += applyPII(kind, true, i === was); }   // 보던 부분을 맨 나중에: 화면은 그대로 있고 움직임도 여기서만 보인다
   if (say && n) toast(T('{n}곳을 가렸어요. 되돌리려면 Ctrl+Z', { n }));
   return n;
 }
@@ -413,11 +452,13 @@ async function autoSend() {                        // 캡처한 다음 = AI로
   switchTab('ai');
   await copyTile(0, 6);
 }
-function applyPII(kind, quiet) {
+function applyPII(kind, quiet, move = !quiet) {
   const s = state(), list = piiPending(); if (!list.length) return 0;
+  const old = move && kind === 'redact' && !still() && !document.hidden ? peel(list) : null;
   const objs = list.map(r => ({ type: kind, color: '#000000', size: 6, x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }));
   pushState({ bitmap: s.bitmap, objects: [...s.objects, ...objs], pii: (s.pii || []).filter(r => piiOff.has(r.t)), off: s.off });
   renderBase();
+  if (old) inkStart(old.map(q => q.r), old);
   const n = countPII(list);
   if (!quiet) toast(T('{n}곳을 가렸어요. 되돌리려면 Ctrl+Z', { n }));
   return n;
@@ -677,7 +718,7 @@ async function save(auto) {
     const d = await waitDone(last, 6000);
     if (d && d.state === 'interrupted') { toast(T('저장하지 못했어요') + ' — ' + dlerr(d.error), 6000); return; }
     $('#savedRow').hidden = false;
-    toast(lastIds.length > 1 ? T('파일 {n}개로 저장했어요', { n: lastIds.length }) : T('저장했어요'));
+    toast(lastIds.length > 1 ? T('파일 {n}개로 저장했어요', { n: lastIds.length }) : T('저장했어요'), 2600, true);
   });
 }
 async function copyFull() {
@@ -685,7 +726,7 @@ async function copyFull() {
   if (!gate({ ...JOBS.copy, run: copyFull })) return;
   await busy($('#copyFull'), T('복사하는 중…'), async () => {
     const { c } = compose(cur, { scale: 1, stamp: exp.stamp });
-    try { await clipWrite(await toBlob(c, 'image/png')); lastClip = 'full'; toast(T('{w}×{h} 그림을 복사했어요', { w: c.width, h: c.height }) + (parts.length > 1 ? ` (${cur + 1}/${parts.length})` : '')); }
+    try { await clipWrite(await toBlob(c, 'image/png')); lastClip = 'full'; toast(T('{w}×{h} 그림을 복사했어요', { w: c.width, h: c.height }) + (parts.length > 1 ? ` (${cur + 1}/${parts.length})` : ''), 2600, true); }
     catch { toast(T('복사하지 못했어요. 그림이 너무 크면 자르거나 크기를 줄여 보세요'), 5000); }
   });
 }
@@ -869,7 +910,7 @@ function renderSendButtons() {
   clip.classList.toggle('primary', !integ); clip.classList.toggle('big', !integ);
   [sendApp, sendTab, clip, fold].forEach(b => { b.disabled = !ts || running.has(b); });
   const pend = countPII(piiPending());
-  $('#sendHint').textContent = pend ? T('점선으로 표시한 {n}곳을 아직 가리지 않았어요.', { n: pend }) : '';
+  $('#sendHint').textContent = pend ? T('붉은 선으로 표시한 {n}곳을 아직 가리지 않았어요.', { n: pend }) : '';
   $('#sendHint').classList.toggle('warn', !!pend);
 }
 
@@ -1122,6 +1163,7 @@ async function init() {
     for (let i = parts.length - 1; i >= 0; i--) { selectPart(i); n += applyPII('redact', true); }
     if (n) toast(T('개인정보로 보이는 {n}곳을 가려 뒀어요. 되돌리려면 Ctrl+Z', { n }), 3500);
   }
+  if (document.hidden) document.addEventListener('visibilitychange', () => inkStart(piiPending()), { once: true }); else inkStart(piiPending());
   changed();
   if (integ) await refreshTargets(); else renderSendButtons();
   document.body.dataset.ready = '1';

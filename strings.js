@@ -119,7 +119,7 @@ globalThis.TAKBON_EN = {
  "누르면 다시 가릴 대상에 넣어요": "Click to hide these again",
  "누르면 가릴 대상에서 빼요": "Click to keep these visible",
  "모자이크로 가리기": "Pixelate instead",
- "그림에 점선으로 표시했어요.": "They're outlined on the image.",
+ "그림에 붉은 선으로 표시했어요.": "They're outlined on the image.",
  "가리고 한 장씩 복사": "Hide, then copy one by one",
  "가리고 Claude 앱으로 보내기": "Hide, then send to Claude app",
  "가리고 Claude 탭에 넣기": "Hide, then add to Claude tab",
@@ -173,7 +173,7 @@ globalThis.TAKBON_EN = {
  "{n}장": "{n} images",
  "한 장씩 복사": "Copy one by one",
  "클립보드에 복사": "Copy to clipboard",
- "점선으로 표시한 {n}곳을 아직 가리지 않았어요.": "{n} outlined spots aren't hidden yet.",
+ "붉은 선으로 표시한 {n}곳을 아직 가리지 않았어요.": "{n} outlined spots aren't hidden yet.",
  "Claude 탭을 열지 못했어요": "Couldn't open a Claude tab",
  "Claude 탭에 넣지 못했어요. 탭을 새로 고친 뒤 다시 해 보세요": "Couldn't add to the Claude tab. Reload the tab and try again",
  "Claude 탭에서 입력창을 찾지 못했어요. 채팅 화면인지 확인하거나 한 장씩 복사해 주세요": "Couldn't find the message box in the Claude tab. Make sure a chat is open, or copy one by one",
@@ -428,5 +428,9 @@ globalThis.TAKBON_EN = {
  "클립보드에 바로 복사해요. 개인정보로 보이는 글자가 있으면 먼저 물어봐요.": "Copies straight to the clipboard. Asks first if it finds personal data.",
  "설정한 형식으로 바로 저장해요. 개인정보로 보이는 글자가 있으면 먼저 물어봐요.": "Saves right away in your chosen format. Asks first if it finds personal data.",
  "비석의 글씨를 종이 한 장에 떠내듯, 웹페이지를 한 장으로 떠내요. 캡처에 개인정보가 섞여 있으면 저장하거나 복사하기 전에 알려 줘요. 캡처한 그림은 내보내기 전까지 이 컴퓨터에만 있어요.": "Like a rubbing lifts an inscription onto one sheet of paper, takbon lifts a web page onto one image. If personal data slips in, it tells you before you save or copy. Captures stay on this computer until you share them.",
- "전화번호 · 이메일 · 주민등록번호 · 계좌번호로 보이는 글자가 있으면 저장하거나 복사하기 전에 멈추고 물어봐요. 한 번에 가릴 수 있어요.": "If a capture seems to contain phone numbers, emails, ID or account numbers, takbon pauses and asks before saving or copying. Hide them all in one click."
+ "전화번호 · 이메일 · 주민등록번호 · 계좌번호로 보이는 글자가 있으면 저장하거나 복사하기 전에 멈추고 물어봐요. 한 번에 가릴 수 있어요.": "If a capture seems to contain phone numbers, emails, ID or account numbers, takbon pauses and asks before saving or copying. Hide them all in one click.",
+ "다시 보기": "Replay",
+ "비석에 한지를 덮고 먹방망이로 두드리면 웹페이지가 떠오르고, 연락처와 이메일이 먹으로 가려진 뒤 낙관이 찍히는 장면이에요.": "Paper is laid over a stone and dabbed with ink until a web page appears. Phone numbers and emails are inked over, then the seal is stamped.",
+ "연우 문방": "Yeonwoo Paper", "상품": "Items", "주문": "Orders", "정산": "Payouts", "주문 관리": "Orders today", "연락처": "Phone", "금액": "Total",
+ "송연먹": "Ink stick", "화선지 두루마리": "Paper roll", "문진": "Paperweight", "단계연 벼루": "Inkstone", "순지 한지 20장": "Hanji, 20 ct", "세필 붓": "Fine brush"
 };

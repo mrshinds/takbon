@@ -13,9 +13,12 @@ const AFTER = {
   web: '캡처가 끝나면 열린 Claude 탭(없으면 새 채팅)에 바로 넣어요.'
 };
 
+let paper = null, at = 0;                        // 진행률만큼 먹이 오르는 종이. 캡처할 때만 불러와서 팝업 여는 시간은 그대로다
 function busy(p, label) {
   document.body.classList.add('busy');
-  $('#bar').style.width = Math.round((p || 0) * 100) + '%';
+  at = p || 0;
+  if (!paper) paper = import('./rubbing.js').then(m => { const s = m.sheet($('#sheet')); s.set(at); return s; });
+  else paper.then(s => s.set(at));
   $('#busyText').textContent = label && /^\d+$/.test(label) ? t('{n}초 뒤에 캡처해요', { n: label }) : t('캡처하고 있어요 {p}%', { p: Math.round((p || 0) * 100) });
 }
 function error(m) { document.body.classList.remove('busy'); const e = $('#err'); e.textContent = m; e.style.display = 'block'; }
