@@ -1,0 +1,6 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>코드 화면</title>
+<!-- 높이가 0인 끈끈이에 머리글이 넘쳐 보이는 화면(GitHub 코드 화면과 같은 구조). 머리글(#f0f)은 스크롤하면 나타난다. 줄마다 왼쪽에 청록 점(#0aa)이 있다 -->
+<style>body{margin:0;font:13px/20px monospace;background:#fff;color:#333}main{width:900px;margin:0 auto}.s{position:sticky;top:0;height:0;z-index:1}.h{height:90px;background:#f0f;visibility:hidden}.on .h{visibility:visible}.l{height:20px}.l::before{content:"";display:inline-block;width:10px;height:10px;background:#0aa;margin-right:8px}</style></head><body><main>
+<h1 style="font-size:20px">설정 파일</h1><div class="s"><div class="h"></div></div><div id="c"></div></main>
+<script>for (let i = 1; i <= 160; i++) { const d = document.createElement('div'); d.className = 'l'; d.textContent = i; document.getElementById('c').append(d); }
+addEventListener('scroll', () => document.querySelector('.s').classList.toggle('on', scrollY > 80));</script></body></html>

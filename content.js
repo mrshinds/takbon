@@ -221,7 +221,7 @@
     st.saved.delete(el);
   }
 
-  function scanPositioned() {
+  function scanPositioned(flat) {                          // flat: 높이가 0이고 속만 넘쳐 보이는 끈끈이(GitHub 코드 화면의 머리글)도
     const out = [];
     if (!document.body) return out;
     for (const el of document.body.querySelectorAll('*')) {
@@ -230,14 +230,14 @@
       if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
       if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
       const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) continue;
+      if ((r.width < 1 || r.height < 1) && !(flat && cs.position === 'sticky' && r.width >= 1 && [...el.children].some(c => c.getBoundingClientRect().height >= 1))) continue;
       out.push({ el, cs, r });
     }
     return out;
   }
 
   function neutralizeSticky() {
-    for (const { el, cs } of scanPositioned()) {
+    for (const { el, cs } of scanPositioned(true)) {
       if (cs.position !== 'sticky') continue;
       if (st.target && (el.contains(st.target) || st.target.contains(el))) continue;   // 고른 요소가 걸린 끈끈이는 그대로(잰 자리가 바뀌지 않게)
       keep(el);

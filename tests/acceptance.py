@@ -127,6 +127,9 @@ with sync_playwright() as p:
         check('D2 AI 탭에 서비스 이름은 안내 한 줄뿐', ai['txt'].count('Claude') <= 1, ai['txt'][:120].replace('\n', ' / '))
         ed.close()
     else: check('B1 편집기 열림', False)
+    tgt, _, ed, dt = capture(ctx, eid, f'{SITE}/zerosticky.html', 'full', '코드 화면')
+    dots, heads = ed.evaluate("() => { const c = document.querySelector('#base'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let dots = 0, heads = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] === 0 && d[i + 1] === 170 && d[i + 2] === 170) dots++; if (d[i] === 255 && d[i + 1] === 0 && d[i + 2] === 255) heads++; } return [dots, heads]; }")
+    check('L18 높이 0인 끈끈이: 160줄이 모두 있고 머리글이 겹치지 않음', dots == 16000 and heads == 0, f'{dots} · {heads}'); ed.close(); tgt.close()
     tgt.close(); c2.close()
     pdfs = sorted(glob.glob(f'{DL}/*.pdf'), key=os.path.getmtime)
     if pdfs:
