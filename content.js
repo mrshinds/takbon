@@ -483,8 +483,9 @@
   function scanPII(skip, words) {
     PII.setWords(words); words = !!(words && words.length);
     const rects = [], open = [], t0 = performance.now(), W = innerWidth, H = innerHeight;
-    const wantName = !(skip || []).includes('name'), wantAddr = !(skip || []).includes('address'), wants = t => t === 'name' ? wantName : t === 'address' ? wantAddr : false;
+    const BY = ['name', 'address', 'birth', 'account', 'license', 'password', 'secret'].filter(k => !(skip || []).includes(k)), wants = t => BY.includes(t), byLabel = !!LABEL && BY.length > 0;   // 이름표로 찾는 종류
     let cut = false, seenNodes = 0;
+    const GATE = /[\d@０-９]|pass|pw|비번|비밀 ?번호|암호|패스워드/i;                  // 찾아볼 만한 글자가 있는 글만 본다
     const late = () => cut || (cut = seenNodes > 80000 || rects.length >= 1500 || performance.now() - t0 > 1500);
     const push = (type, r, more) => { if (r.width >= 2 && r.height >= 2 && r.right > 0 && r.bottom > 0 && r.left < W && r.top < H) rects.push({ t: type, x: r.left, y: r.top, w: r.width, h: r.height, ...(more ? { c: 1 } : {}) }); };   // c = 앞 조각에 이어진 자리(몇 곳인지 셀 때 뺀다)
 
@@ -535,13 +536,19 @@
         return { text, pieces, at: pos => { let i = pieces.length - 1; while (i > 0 && pieces[i][0] > pos) i--; return pieces[i]; } };
       }
       const marked = new Map();                            // 같은 글자를 두 번 표시하지 않게
-      /* 글의 a~b를 그림의 자리로 바꾼다 */
+      /* 글의 a~b를 그림의 자리로 바꾼다. 이미 표시한 부분은 빼고 나머지만(주소 뒤에 전화번호가 이어진 글) */
       function markText(type, T, a, b) {
+        const taken = []; for (const [at, n] of T.pieces) for (const [x, y] of marked.get(n) || []) if (at + x < b && at + y > a) taken.push([at + x, at + y]);
+        if (!taken.length) return markOne(type, T, a, b);
+        for (const [x, y] of LABEL.gaps(a, b, taken)) if (/[\p{L}\p{N}]/u.test(T.text.slice(x, y))) markOne(type, T, x, y);
+        return true;
+      }
+      function markOne(type, T, a, b) {
         const p = T.at(a), q = T.at(b - 1); if (!p) return false;
         const el = p[1].parentElement || (p[1].parentNode && p[1].parentNode.host);
         if (!el || !seen(el)) return false;
-        const from = a - p[0], old = marked.get(p[1]) || []; if (old.some(([x, y]) => from < y && b - p[0] > x)) return true;
-        marked.set(p[1], [...old, [from, b - p[0]]]);
+        const from = a - p[0];
+        for (const [at, n] of T.pieces) { const x = Math.max(a, at), y = Math.min(b, at + n.nodeValue.length); if (x < y) marked.set(n, [...(marked.get(n) || []), [x - at, y - at]]); }
         const range = d.createRange();
         range.setStart(p[1], from); range.setEnd(q[1], b - q[0]);
         const lines = [];                                  // 태그로 나뉜 조각은 한 줄로 합친다
@@ -559,32 +566,60 @@
         const T = textOf(box);
         for (const [type, a, b] of PII.find(T.text, skip)) {
           const p = T.at(a), el = p[1].parentElement || (p[1].parentNode && p[1].parentNode.host);
-          if (el && !company(type, T.text.slice(a, b), el) && markText(type, T, a, b)) hits.push(el);
+          if (el && !((type === 'account' || type === 'rrn') && coded(el)) && !company(type, T.text.slice(a, b), el) && markText(type, T, a, b)) hits.push(el);
         }
       }
 
-      /* ---------- 이름 · 주소 칸: 이름표(tags)와 값의 짝을 맞춘다(사전과 값 규칙은 label.js) ---------- */
+      /* 이 칸의 이름표가 주문번호 · 운송장번호인가: 표의 옆 칸과 머리글, dt, 나란한 칸 */
+      function coded(el) {
+        const code = n => !!n && n.textContent.length < 40 && LABEL.of(n.textContent)?.t === 'code';
+        const cell = el.closest('td,th'), table = cell && cell.closest('table');
+        if (table) {
+          if (code(cell.previousElementSibling)) return true;
+          const g = columns(table), col = g.get(cell);
+          for (const tr of [...table.rows].slice(0, 3)) if (headRow(tr)) for (const c of tr.cells) if (g.get(c) <= col && g.get(c) + c.colSpan > col && code(c)) return true;
+        }
+        const slot = el.closest('[role="gridcell"],[role="cell"]'), grid = slot && slot.closest('[role="grid"],[role="table"],[role="treegrid"]');
+        if (grid) {
+          const heads = [...grid.querySelectorAll('[role="columnheader"]')], idx = slot.getAttribute('aria-colindex'), i = [...slot.closest('[role="row"]')?.querySelectorAll('[role="gridcell"],[role="cell"],[role="rowheader"]') || []].indexOf(slot);
+          if (code((idx && heads.find(h => h.getAttribute('aria-colindex') === idx)) || heads[i])) return true;
+        }
+        const dd = el.closest('dd'); if (dd) { let n = dd.previousElementSibling; while (n && n.tagName === 'DD') n = n.previousElementSibling; if (code(n)) return true; }
+        for (let n = el, i = 0; n && i < 3 && n !== d.body; n = n.parentElement, i++) if (n.previousElementSibling) return code(n.previousElementSibling);
+        return false;
+      }
+
+      /* ---------- 이름표로 찾는 칸: 이름표(tags)와 값의 짝을 맞춘다(사전과 값 규칙은 label.js) ---------- */
       const FOOT = 'footer,[role="contentinfo"],#footer';
       const kin = (a, up2) => { let n = a; for (let i = 0; n && n.parentElement && i < up2; i++) n = n.parentElement; return n; };
       /* 사람 정보가 함께 있는 묶음인가: 「이름」 「Name」만으로는 상품일 수 있다 */
-      const withPerson = (box, self) => !!box && (tags.some(g => g.el !== self && g.k.t === 'pair' && box.contains(g.el)) || hits.some(el => box.contains(el)));
+      const withPerson = (box, self) => !!box && (tags.some(g => g.el !== self && g.k.pair && box.contains(g.el)) || hits.some(el => box.contains(el)));
       const small = box => box && box.textContent.length < 1500 ? box : null;   // 묶음이 너무 넓으면 멀리 있는 연락처까지 짝으로 보게 된다
       function value(k, box, sure) {                       // 값이 든 상자에서 이름 하나 또는 주소 줄들
         if (!box || !near(box) || box.closest(FOOT)) return;
         const T = textOf(box, true); if (T.text.length > 400) return;
+        if (k.t !== 'name' && k.t !== 'address') {         // 값의 모양까지 보는 종류. 옆에 「복사」 단추가 붙은 칸은 글 조각마다 다시 본다
+          const put = (s, at) => { const r = LABEL.value(k.t, s, sure); return !!r && markText(k.t, T, at + r[0], at + r[1]); };
+          let at = 0, any = false; for (const seg of T.text.split('\u0000')) { any = put(seg, at) || any; at += seg.length + 1; }
+          if (!any) for (const [p, n] of T.pieces) any = put(n.nodeValue, p) || any;
+          if (any && k.pair) hits.push(box);
+          if (!any) for (const el of box.querySelectorAll('input,textarea')) if (el.value) typed(k, el, sure);
+          return;
+        }
         let at = 0, got = false;
         for (const seg of T.text.split('\u0000')) {
           const lead = seg.length - seg.trimStart().length, v = seg.trim(), a = at + lead; at += seg.length + 1;
           if (!v) continue;
           if (k.t === 'name') { const n = LABEL.name(v, sure); if (n) { markText('name', T, a, a + n); return; } }
+          else if (k.to && !got && LABEL.who(v)) { const n = LABEL.who(v); if (wants('name')) markText('name', T, a, a + n); }
           else if (LABEL.address(v) || (got && /^[\d\s,동호층()-]+$/.test(v))) { got = true; markText('address', T, a, a + v.length); hits.push(box); }
           else if (got) return;
         }
         if (T.text.replace(/[\u0000\s]/g, '') === '') for (const el of box.querySelectorAll('input,textarea')) if (el.value) typed(k, el, sure);
       }
       function typed(k, el, sure) {                        // 입력칸은 칸 전체를 가린다
-        if (marked.has(el) || !wants(k.t) || !(el.tagName === 'TEXTAREA' || TYPED.test(el.type))) return;
-        const v = el.value.trim(); if (!v || !(k.t === 'name' ? LABEL.name(v, sure) : LABEL.address(v))) return;
+        if (marked.has(el) || !wants(k.t) || !(el.tagName === 'TEXTAREA' || TYPED.test(el.type) || el.type === 'date')) return;
+        const v = el.value.trim(); if (!v || !(k.t === 'name' ? LABEL.name(v, sure) : k.t === 'address' ? LABEL.address(v) : LABEL.value(k.t, v, 'input'))) return;
         marked.set(el, []); const r = near(el) && seen(el) && shown(el, el.getBoundingClientRect()); if (r) push(k.t, r);
       }
       /* 표: 칸이 몇 번째 열인지(합친 칸까지 센다) */
@@ -605,7 +640,7 @@
       const headRow = tr => tr.parentElement.tagName === 'THEAD' || (tr.cells.length > 1 && [...tr.cells].every(c => c.tagName === 'TH')) || (tr === tr.closest('table').rows[0] && tr.cells.length > 1 && [...tr.cells].filter(c => LABEL.of(c.textContent)).length >= 2 && ![...tr.cells].some(c => PII.find(c.textContent).length) && (() => { const next = tr.closest('table').rows[1]; return next && next.cells.length === tr.cells.length && !LABEL.of(next.cells[0].textContent); })());
       function pairs() {
         for (const { el, k } of [...tags].sort((a, b) => (a.k.t === 'address' ? 0 : 1) - (b.k.t === 'address' ? 0 : 1))) {   // 주소를 먼저: 찾은 주소가 이름의 짝이 된다
-          if (k.t === 'pair' || !wants(k.t) || late()) continue;
+          if (!wants(k.t) || late()) continue;
           const cell = el.closest('td,th'), table = cell && cell.closest('table');
           if (cell && table && LABEL.of(cell.textContent)) {
             const tr = cell.parentElement, sure = k.sure; if (!sure && !withPerson(table, el)) continue;
@@ -617,8 +652,8 @@
                 if (!below || headRow(row) || !near(row)) continue;
                 for (const c of row.cells) { const x = g.get(c); if (x >= col && x < col + span && c.colSpan <= span) list.push(c); }
               }
-              const how = sure || (k.t === 'name' && list.some(c => LABEL.name(c.textContent.trim(), false)) ? 'col' : false);
-              for (const c of list) value(k, c, how);
+              const how = sure || (k.t === 'name' && list.some(c => LABEL.name(c.textContent.trim(), false)) ? 'col' : false), col2 = k.t === 'password' && list.some(c => LABEL.value('password', c.textContent, true)) ? 'col' : how;
+              for (const c of list) value(k, c, col2);
             } else value(k, tr.cells[cell.cellIndex + 1], sure);
             continue;
           }
@@ -653,12 +688,13 @@
       }
 
       /* 입력란: 한 칸에 다 든 것 → 칸 전체 · 번호를 나눠 적은 것(010 | 1234 | 5678) · 아이디 @ 도메인 */
+      const kindOf = el => LABEL.auto(el.autocomplete || el.getAttribute('autocomplete')) || [...(el.labels || [])].map(l => LABEL.of(l.textContent)).find(Boolean) || LABEL.of(el.getAttribute('aria-label')) || LABEL.of(el.placeholder);
       function fields(list) {
         const val = el => el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text.trim() : '') : el.value.trim();
-        const mark = (type, el, more) => { const v = seen(el) && shown(el, el.getBoundingClientRect()); if (v) push(type, v, more); };
+        const mark = (type, el, more) => { const v = seen(el) && shown(el, el.getBoundingClientRect()); if (v) { push(type, v, more); marked.set(el, []); } };
         const items = list.map(el => ({ el, v: val(el) })).filter(x => x.v);
         const used = new Set();
-        for (const x of items) if (x.v.length >= 7 || PII.hasWord(x.v)) { const f = PII.find(x.v, skip)[0]; if (f) { used.add(x); mark(f[0], x.el); } }
+        for (const x of items) if (x.v.length >= 7 || PII.hasWord(x.v)) { const f = PII.find(x.v, skip)[0]; if (f && !((f[0] === 'account' || f[0] === 'rrn') && kindOf(x.el)?.t === 'code')) { used.add(x); mark(f[0], x.el); } }
         const near4 = (a, b) => { for (let n = a, i = 0; n && i < 4; n = up(n), i++) if (n.contains(b)) return n; return null; };   // 가까이 묶인 칸인가
         for (let i = 0; i < items.length; i++) {
           const part = x => !used.has(x) && /^[+()\d]{2,7}$/.test(x.v);
@@ -676,15 +712,22 @@
         }
       }
 
-      /* 이름 · 주소 입력칸: autocomplete · label · aria-label · placeholder */
+      /* 이름표가 있는 입력칸: autocomplete · label · aria-label · placeholder */
       function named(list) {
-        if (!wantName && !wantAddr) return;
-        const kindOf = el => LABEL.auto(el.autocomplete || el.getAttribute('autocomplete')) || [...(el.labels || [])].map(l => LABEL.of(l.textContent)).find(Boolean) || LABEL.of(el.getAttribute('aria-label')) || LABEL.of(el.placeholder);
         const all = list.map(el => [el, kindOf(el)]).filter(x => x[1]);
-        for (const [el, k] of all) if (k.t !== 'pair' && !el.closest(FOOT)) {
+        for (const [el, k] of all) if (wants(k.t) && !el.closest(FOOT)) {
           const box = el.form || kin(el, 4);
           if (k.sure || all.some(([o, q]) => o !== el && q.t !== 'name' && box.contains(o))) typed(k, el, k.sure);
         }
+      }
+
+      /* 줄마다 다른 상자에 든 개인 키(코드 화면): BEGIN과 END 사이의 줄을 모두 가린다 */
+      let pem = 0;
+      function pemLine(v, el) {
+        if (/-----BEGIN [A-Z ]*PRIVATE KEY/.test(v)) { pem = el && !blockOf(el).textContent.includes('-----END') ? 120 : 0; return; }
+        if (v.includes('-----END')) { pem = 0; return; }
+        if (!pem || !v.trim()) return; pem--;
+        if (el && wants('secret') && near(el) && /^\s*[A-Za-z0-9+\/]{4,}={0,2}\s*$/.test(v) && !/^\s*\d{1,5}\s*$/.test(v)) { const T = textOf(blockOf(el)), at = T.pieces.find(p => p[1].nodeValue === v); if (at) markText('secret', T, at[0], at[0] + v.length); }
       }
 
       /* 탁본이 글자를 읽을 수 없는 자리 */
@@ -697,17 +740,18 @@
         seenNodes++;
         if (n.nodeType === 3) {
           const v = n.nodeValue, el = n.parentElement;
-          if (LABEL && el && (wantName || wantAddr) && !/^(TEXTAREA|SELECT|OPTION)$/.test(el.tagName)) {
+          if (byLabel && el && !/^(TEXTAREA|SELECT|OPTION)$/.test(el.tagName)) {
             const k = v.length <= 60 && LABEL.of(v); if (k) tags.push({ el, k });
             if (/[:：]/.test(v) && near(el)) lines.add(blockOf(el));
           }
-          if (!/[\d@]/.test(v) && !(words && (PII.hasWord(v) || (el && v.trim() && v.length < 12 && el.childNodes.length + el.parentElement?.childNodes.length > 2)))) continue;
+          if (pem || v.includes('PRIVATE KEY')) pemLine(v, el);
+          if (!GATE.test(v) && !(words && (PII.hasWord(v) || (el && v.trim() && v.length < 12 && el.childNodes.length + el.parentElement?.childNodes.length > 2)))) continue;
           if (!el) { if (n.parentNode === root) block(root); continue; }
           if (/^(TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('select') || !near(el)) continue;
           block(blockOf(el));
         } else {
           const tag = n.tagName;
-          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && TYPED.test(n.type))) { if (near(n)) inputs.push(n); }
+          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && (TYPED.test(n.type) || n.type === 'date'))) { if (near(n)) inputs.push(n); }
           else if ((tag === 'IFRAME' || tag === 'FRAME') && depth < 3) {
             let sub = null; try { sub = n.contentDocument; } catch { }
             if (!sub || !sub.body) { cannot('frame', n, 40, 40); continue; }
@@ -723,7 +767,7 @@
         }
       }
       if (inputs.length) fields(inputs);
-      if (LABEL && (wantName || wantAddr)) { if (tags.length) pairs(); for (const b of lines) { if (late()) break; lineOf(b); } if (inputs.length) named(inputs); }
+      if (byLabel) { if (tags.length) pairs(); for (const b of lines) { if (late()) break; lineOf(b); } if (inputs.length) named(inputs); }
     }
     if (document.body) doc(document.body, document, 0, 0, null, 0);
     return { rects, cut, open };
@@ -732,7 +776,7 @@
   /* ---------- 복사하기 전 확인 ----------
    * 편집기를 열지 않는 길(바로 복사)에서 개인정보로 보이는 글자가 있으면, 클립보드에 넣지 않고 화면 오른쪽 위에서 먼저 묻는다.
    * 페이지가 읽거나 건드리지 못하게 닫힌 섀도 DOM에 그리고, 사람이 누른 것만 받는다 */
-  const NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', card: '카드번호', account: '계좌번호', passport: '여권번호', ip: 'IP 주소', secret: '키 · 토큰', name: '이름', address: '주소지', word: '내 단어' };
+  const NAMES = { phone: '전화번호', email: '이메일', rrn: '주민등록번호', birth: '생년월일', card: '카드번호', account: '계좌번호', passport: '여권번호', license: '운전면허번호', ip: 'IP 주소', password: '비밀번호', secret: '키 · 토큰', name: '이름', address: '주소지', word: '내 단어' };
   let card = null;
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   function closeGate() { if (card) { card.remove(); card = null; } }

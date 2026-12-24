@@ -1,0 +1,39 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>서버 설정</title>
+<!-- 비밀번호 · 키 · 이름표로 찾는 값(3.5). 가려야 하는 글자는 자홍색(#f0f), 두어야 하는 글자는 청록색(#0aa). 모두 지어낸 값이고, 키는 저장소 검사에 걸리지 않게 스크립트가 조립한다 -->
+<style>body{margin:0;font:15px/1.8 sans-serif;background:#fff;color:#333}.y,.y *{color:#f0f}.n,.n *{color:#0aa}main{max-width:1000px;margin:0 auto;padding:24px}td,th{padding:4px 14px 4px 0;text-align:left}input{font:15px sans-serif;color:#f0f;width:300px}input.n{color:#0aa}h2{font-size:15px;margin:16px 0 0}pre,.code{font:13px/1.6 monospace;margin:4px 0}.g>div{display:grid;grid-template-columns:200px 1fr 1fr}.f>div{display:flex;gap:16px}dt{float:left;width:150px}button{font:12px sans-serif}</style></head><body><main>
+<h2>.env</h2>
+<pre><span class="n">DB_HOST=db.example.com
+DB_PASSWORD=</span><span class="y">supersecretvalue</span>
+<span class="n">SMTP_PASS=</span><span class="y">ab12cd34</span>
+<span class="n">DATABASE_URL=postgres://admin:</span><span class="y">s3cretPw</span><span class="n">@db.example.com:5432/app</span>
+<span class="n">KAKAO_REST_API_KEY=</span><span class="y">a1f09c3be7a1f09c3be7a1f09c3be7a1</span>
+<span class="n">SLACK_WEBHOOK=</span><span class="y" data-k="slack"></span>
+<span class="n">GOOGLE_KEY=</span><span class="y" data-k="google"></span>
+<span class="n">NPM=</span><span class="y" data-k="npm"></span>
+<span class="n">GITLAB=</span><span class="y" data-k="gitlab"></span>
+<span class="n">DEBUG=true</span></pre>
+<h2>색이 입혀진 코드(줄마다 다른 상자, 낱말마다 다른 태그)</h2>
+<div class="code"><div><span class="n">"</span><span class="n">password</span><span class="n">"</span>: <b class="n">"</b><i class="y">hanjipaper</i><b class="n">"</b>,</div><div><span class="n">"apiKey"</span>: <span class="n">"</span><span class="y">x9QaB7cD2ex9QaB7cD2ex9Qa</span><span class="n">"</span></div><div><span class="n">curl -H 'Authorization: Bearer </span><span class="y">x9QaB7cD2ex9QaB7cD2ex9QaB7cD2ex9</span><span class="n">' https://example.com</span></div><div><span class="n">curl -u garam:</span><span class="y">hanji99</span> <span class="n">https://example.com</span></div></div>
+<h2>개인 키: 한 덩어리</h2>
+<pre class="y" data-pem></pre>
+<h2>개인 키: 줄마다 다른 상자</h2>
+<table class="code" data-rows></table>
+<h2>계정 표</h2>
+<table><thead><tr><th>아이디<th>초기 비밀번호<th>상태<tbody><tr><td class="n">garam10<td class="y">aB3dE9xx<td class="n">사용 중<tr><td class="n">sol17<td class="y">hanjipaper<td class="n">사용 중<tr><td class="n">byeori31<td class="n">변경 필요<td class="n">잠김</table>
+<table><tr><th>REST API 키<td><span class="y">a1f09c3be7a1f09c3be7a1f09c3be7a1</span> <button class="n">복사</button><tr><th>Client secret<td class="y">x9QaB7cD2ex9QaB7cD2e<tr><th>배포 토큰 해시<td class="n">a1f09c3be7a1f09c3be7a1f09c3be7a1f09c3be7</table>
+<h2>고객 정보</h2>
+<table><thead><tr><th>이름<th>생년월일<th>계좌번호<th>가입일<tbody><tr><td class="y">한가람<td class="y">1987-03-12<td class="y">110123456789<td class="n">2026-12-24<tr><td class="y">이솔<td class="y">90.11.02<td><span class="n">가람은행</span> <span class="y">3333011234567</span><td class="n">2026-12-23<tr><td class="y">최하늘<td class="n">미등록<td class="n">—<td class="n">2026-12-22</table>
+<dl><dt>운전면허번호</dt><dd class="y">서울 12-123456-78</dd><dt>생년월일 (8자리)</dt><dd class="y">19870312</dd><dt>면허 종류</dt><dd class="n">1종 보통</dd></dl>
+<div class="f"><div><span>환불 계좌</span><span class="y">110123456789</span></div><div><span>운송장번호</span><span class="n">6012-3456-7890</span></div></div>
+<div role="grid" class="g"><div role="row"><span role="columnheader">Order ID</span><span role="columnheader">Date of birth</span><span role="columnheader">Account number</span></div><div role="row"><span role="gridcell" class="n">1002-123-456789</span><span role="gridcell" class="y">March 12, 1987</span><span role="gridcell" class="y">1002-123-456789</span></div></div>
+<h2>이어 적은 글</h2>
+<p>생년월일: <span class="y">1987년 3월 12일</span> / 계좌번호: <span class="y">110123456789</span></p><p>비밀번호: <span class="y">qwer1234!</span></p><p>Ship to: <span class="y">Garam Han</span>, <span class="y">(415) 555-0132</span></p><p>배송지: <span class="y">서울시 중구 솔길 3, 2층</span> <span class="y">010-2000-1000</span></p>
+<h2>입력칸</h2>
+<form><p><label>생년월일 <input type="date" value="1987-03-12"></label></p><p><label>계좌번호 <input value="110123456789"></label></p><p><label>비밀번호 <input value="hanji99x"></label></p><p><label>비밀번호 확인 <input type="password" class="n" value="hanji99x"></label></p><p><input aria-label="주문번호" class="n" value="1002-123-456789"></p><p><label>환불 계좌 <input value="110-123-456789"></label></p></form>
+</main><script>
+const mix = n => 'x9QaB7cD2e'.repeat(20).slice(0, n), K = { slack: 'https://hooks.' + 'slack.com/services/T0A1B2A1B2/B0C3D4C3D4/' + mix(24), google: 'AI' + 'za' + mix(35), npm: 'npm' + '_' + mix(36), gitlab: 'gl' + 'pat-' + mix(20) };
+for (const e of document.querySelectorAll('[data-k]')) e.textContent = K[e.dataset.k];
+const pem = ['-----' + 'BEGIN ' + 'PRIVATE KEY-----', mix(64), mix(64), mix(64), mix(18) + '==', '-----' + 'END ' + 'PRIVATE KEY-----'];
+document.querySelector('[data-pem]').textContent = pem.join('\n');
+document.querySelector('[data-rows]').innerHTML = pem.map((l, i) => `<tr><td class="n">${i + 1}</td><td class="${i && i < 5 ? 'y' : 'n'}">${l}</td></tr>`).join('');
+</script></body></html>

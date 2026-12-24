@@ -85,7 +85,7 @@ with sync_playwright() as p:
         for name, url, mode, kw in [('전체 페이지', 'pii.html', 'full', {}), ('안쪽 스크롤', 'inner.html', 'full', {}), ('모달', 'modalpii.html', 'full', {}),
                                     ('범위(스크롤)', 'pii.html', 'region', {'region': [('click', 400, 90), ('wheel', 700), ('click', 400, 700)]}),
                                     ('범위(한 화면)', 'pii.html', 'region', {'region': [('click', 400, 120), ('click', 400, 420)]}),
-                                    ('스크롤된 화면', 'pii.html', 'visible', {'scroll': 260}), ('안쪽 스크롤된 화면', 'inner.html', 'visible', {}), ('해외 전화번호', 'world.html', 'full', {}), ('이름 · 주소 칸', 'names.html', 'full', {}), ('이름이 아닌 칸', 'notnames.html', 'full', {})]:
+                                    ('스크롤된 화면', 'pii.html', 'visible', {'scroll': 260}), ('안쪽 스크롤된 화면', 'inner.html', 'visible', {}), ('해외 전화번호', 'world.html', 'full', {}), ('이름 · 주소 칸', 'names.html', 'full', {}), ('이름이 아닌 칸', 'notnames.html', 'full', {}), ('비밀번호 · 키 · 이름표', 'exact.html', 'full', {}), ('주문번호 · 해시 · 예시 값', 'exactno.html', 'full', {})]:
             tgt, ed = shot(url, mode, **kw)
             if not ed: check(f'H9 {name}', False, '편집기 안 열림'); tgt.close(); continue
             rec = rec_of(ed); n = {}
@@ -232,7 +232,7 @@ with sync_playwright() as p:
         setting(autoRedact=False)
         tgt, ed = shot('modal.html', 'visible', 'copy'); im = clip(tgt)
         check('H3 개인정보 없는 화면: 묻지 않고 복사', im is not None and not ed and not tgt.evaluate("!!document.querySelector('#__takbon_gate')"), len(latest()['pii'])); tgt.close()
-        setting(piiSkip=['phone', 'email', 'rrn', 'card', 'account', 'passport', 'ip', 'secret'])
+        setting(piiSkip=['phone', 'email', 'rrn', 'card', 'account', 'passport', 'ip', 'secret', 'license', 'birth', 'password'])
         tgt, ed = shot('pii.html', 'visible', 'copy'); check('H5 모두 뺀 항목: 묻지 않음', clip(tgt) is not None and not tgt.evaluate("!!document.querySelector('#__takbon_gate')")); tgt.close()
         setting(piiSkip=['phone']); tgt, ed = shot('pii.html', 'visible', 'copy'); ks = {q['t'] for q in latest()['pii']}
         check('H5 전화번호만 뺌', 'phone' not in ks and 'email' in ks, ks); tgt.close(); setting(piiSkip=[])
