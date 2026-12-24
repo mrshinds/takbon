@@ -20,8 +20,8 @@
 업무 중에 찍은 캡처에는 나도 모르게 다른 사람의 연락처나 계좌번호가 함께 담기곤 합니다. 탁본은 캡처를 저장하거나 복사하거나 AI 채팅에 보내기 전에 개인정보로 보이는 글자를 찾아 알려 주고, 한 번에 가립니다. 모든 처리는 사용자 컴퓨터에서만 이루어집니다.
 
 ■ 내보내기 전에 확인합니다
-· 전화번호, 이메일, 주민등록번호, 카드번호, 계좌번호, 여권번호, IP 주소, API 키 · 토큰으로 보이는 글자가 있으면 멈추고 묻습니다.
-· 표나 입력칸에 「받는 분」 「배송지」처럼 적힌 이름과 주소도 찾습니다. 자주 나오는 이름이나 프로젝트명은 직접 넣어 둘 수 있습니다.
+· 전화번호, 이메일, 주민등록번호, 카드번호, 계좌번호, 여권번호, 운전면허번호, IP 주소, 비밀번호, API 키 · 토큰으로 보이는 글자가 있으면 멈추고 묻습니다.
+· 「받는 분」 「배송지」 「생년월일」처럼 무엇인지 적힌 이름과 주소, 생년월일도 찾습니다. 자주 나오는 이름이나 프로젝트명은 직접 넣어 둘 수 있습니다.
 · 글자를 읽을 수 없는 큰 이미지와 다른 사이트의 삽입 화면은 점선으로 표시하고 알립니다.
 · 「가리고 저장」 한 번이면 모두 가린 뒤 저장합니다. 「항상 자동으로 가리기」를 켜면 묻지 않고 가립니다.
 · 흐리게 하지 않고 불투명하게 덮습니다. 가린 자리의 PDF 링크와 파일 이름에 든 개인정보도 남기지 않습니다.
@@ -48,7 +48,7 @@ ChatGPT · Claude · Gemini 같은 AI 채팅에 화면을 보여 줄 때, 보여
 Screenshots often carry someone else's email, card number or account number without you noticing. Before you save, copy or send a capture to an AI chat, takbon looks for text that seems to be personal data, tells you, and hides it in one click. Everything runs on your computer.
 
 ■ Checks before you share
-· Pauses when it finds emails, card or account numbers, IP addresses, API keys or tokens, phone numbers (Korea, US and Canada, or any number with + and a country code), and Korean resident ID or passport numbers.
+· Pauses when it finds emails, card or account numbers, IP addresses, passwords, API keys or tokens, phone numbers (Korea, US and Canada, or any number with + and a country code), and Korean resident ID, passport or driver's license numbers.
 · Finds names and addresses when a table heading or form label says so, such as “Customer” or “Ship to”. Add your own words to look for, too.
 · Outlines large images and embeds from other sites, which it can't read, and tells you about them.
 · “Hide and save” covers them all, then saves. Turn on “Always hide automatically” to skip the question.

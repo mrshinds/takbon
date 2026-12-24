@@ -21,7 +21,7 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/mrshinds/takbon/releases/download/v3.4.0/takbon.mcpb",
+      "identifier": "https://github.com/mrshinds/takbon/releases/download/v3.5.0/takbon.mcpb",
       "version": "1.2.0",
       "fileSha256": "7072c13bf6c6cbe04bfca17def1264170836b23c07b4732ebfe4dfc00e51571b",
       "transport": {

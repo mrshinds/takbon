@@ -9,12 +9,12 @@ import('./film.js').then(async m => {
   const f = await m.film(c, { ...T, rows: R.map((r, i) => [String(1042 - i), T.items[i], ...r]), foot: 'yeonwoo.example' }, getComputedStyle(document.body).fontFamily);
   $('#again').onclick = () => f.play(); f.play(); globalThis.takbonFilm = f;
 });
-/* ---------- 붙여 넣어 보기: 확장 프로그램이 쓰는 pii.js를 그대로 부른다 ---------- */
-const N = ko ? { secret: 'API 키 · 토큰', email: '이메일', rrn: '주민등록번호', card: '카드번호', phone: '전화번호', ip: 'IP 주소', account: '계좌번호', passport: '여권번호' }
-  : { secret: 'API key or token', email: 'Email', rrn: 'Resident ID', card: 'Card number', phone: 'Phone', ip: 'IP address', account: 'Account number', passport: 'Passport number' };
+/* ---------- 붙여 넣어 보기: 확장 프로그램이 쓰는 pii.js와 label.js를 그대로 부른다 ---------- */
+const N = ko ? { name: '이름', address: '주소지', birth: '생년월일', license: '운전면허번호', password: '비밀번호', secret: '키 · 토큰', email: '이메일', rrn: '주민등록번호', card: '카드번호', phone: '전화번호', ip: 'IP 주소', account: '계좌번호', passport: '여권번호' }
+  : { name: 'Name', address: 'Address', birth: 'Date of birth', license: 'Driver’s license', password: 'Password', secret: 'Key or token', email: 'Email', rrn: 'Resident ID', card: 'Card number', phone: 'Phone', ip: 'IP address', account: 'Account number', passport: 'Passport number' };
 const txt = $('#txt'), under = $('#under'), slip = $('.slip'), hide = $('#hide'), copy = $('#copy'), L = { hide: hide.textContent, copy: copy.textContent };
 function look() {
-  const s = txt.value, hits = globalThis.TAKBON_PII.find(s).sort((a, b) => a[1] - b[1]), n = {}; let at = 0; under.textContent = '';
+  const s = txt.value, hits = globalThis.TAKBON_LABEL.find(s), n = {}; let at = 0; under.textContent = '';
   hits.forEach(([type, a, b], i) => { under.append(s.slice(at, a)); const m = document.createElement('mark'); m.textContent = s.slice(a, b); m.style.animationDelay = Math.min(i * 60, 300) + 'ms'; under.append(m); at = b; n[type] = (n[type] || 0) + 1; });
   under.append(s.slice(at) + '\n');
   const list = Object.entries(n).map(([k, v]) => `${N[k]} ${v}`).join(' · ');
@@ -24,7 +24,7 @@ function look() {
 txt.addEventListener('input', () => { set(false); look(); });
 const set = on => { slip.classList.toggle('hid', on); hide.textContent = on ? (ko ? '되돌리기' : 'Undo') : L.hide; };
 hide.onclick = () => set(!slip.classList.contains('hid'));
-copy.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(globalThis.TAKBON_PII.mask(txt.value)); } catch { ok = false; } copy.textContent = ok ? (ko ? '복사했습니다' : 'Copied') : (ko ? '복사하지 못했습니다' : 'Could not copy'); setTimeout(() => { copy.textContent = L.copy; }, 1800); };
+copy.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(globalThis.TAKBON_PII.mask(txt.value, globalThis.TAKBON_LABEL.find(txt.value))); } catch { ok = false; } copy.textContent = ok ? (ko ? '복사했습니다' : 'Copied') : (ko ? '복사하지 못했습니다' : 'Could not copy'); setTimeout(() => { copy.textContent = L.copy; }, 1800); };
 look();
 /* 영상은 그림 아무 곳이나 눌러도 시작한다(크롬은 불러오기 전에는 재생 단추만 듣는다) */
 const video = $('video');

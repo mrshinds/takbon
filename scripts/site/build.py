@@ -4,7 +4,7 @@
 import sys, os, json, re, html, shutil, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); DOCS = f'{ROOT}/docs'; A = f'{DOCS}/assets'
 SITE = 'https://mrshinds.github.io/takbon/'; GH = 'https://github.com/mrshinds/takbon'; STORE = 'https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb'; FAIRY = 'https://fairy.hada.io/@takbon'
-VER = json.load(open(f'{ROOT}/manifest.json', encoding='utf-8'))['version']; DATE = '2026-12-23'       # 공개하는 날로 바꾼다
+VER = json.load(open(f'{ROOT}/manifest.json', encoding='utf-8'))['version']; DATE = '2026-12-24'       # 공개하는 날로 바꾼다
 rd = lambda p: open(p, encoding='utf-8').read()
 def wr(p, s): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8', newline='\n').write(s)
 
@@ -17,8 +17,8 @@ KO = dict(lang='ko', locale='ko_KR', url=SITE, r='', other='en/', other_lang='en
  try_h='글을 붙여 넣으면 어디를 찾는지 볼 수 있습니다', try_p='확장 프로그램이 쓰는 규칙을 이 페이지에도 그대로 넣었습니다. 아래 글을 고치거나 다른 글을 붙여 넣어 보세요. 입력한 글은 이 페이지 밖으로 나가지 않습니다.', try_label='개인정보를 찾아볼 글',
  sample='연우 문방 주문 1042 (2026-12-22)\n받는 분: 한가람 010-2000-1000\n이메일: garam10@example.com\n환불 계좌: 110-200-100000\n배송지: 솔빛시 먹골로 12, 3층\n결제 금액: 38,000원', hide='모두 가리기', copy='가린 글 복사',
  yes_h='찾는 것', no_h='찾지 못하는 것', no_p='글자의 모양을 보고 찾으므로 놓치거나 잘못 찾을 수 있습니다. 중요한 캡처는 내보내기 전에 한 번 더 확인해 주세요.',
- yes=[('전화번호 · 이메일', '국내 전화와 미국 · 캐나다 번호, +국가번호로 시작하는 해외 번호'), ('주민등록번호 · 여권번호', '외국인등록번호도 함께 찾습니다'), ('카드번호 · 계좌번호', '날짜와 사업자등록번호는 뺍니다'), ('IP 주소 · API 키 · 토큰', '개발 화면을 캡처할 때'), ('이름 · 주소지', '표나 입력칸에 「받는 분」 「배송지」처럼 적혀 있을 때'), ('내 단어', '설정에 적어 둔 이름이나 프로젝트명')],
- no=[('이미지 속 글자', '큰 이미지는 점선으로 표시하고 알립니다'), ('다른 사이트의 삽입 화면', '몇 곳인지 알리고 한 번에 덮을 수 있습니다'), ('문장 속에 섞인 이름', '위의 글처럼 표가 아닌 곳의 이름은 찾지 못합니다')],
+ yes=[('전화번호 · 이메일', '국내 전화와 미국 · 캐나다 번호, +국가번호로 시작하는 해외 번호'), ('주민등록번호 · 여권번호 · 운전면허번호', '외국인등록번호도 함께 찾습니다'), ('카드번호 · 계좌번호', '날짜와 사업자등록번호, 이름표가 붙은 주문번호와 운송장번호는 뺍니다'), ('비밀번호 · API 키 · IP 주소', '설정 파일이나 명령어, 접속 주소에 적힌 것도 찾습니다'), ('이름 · 주소지 · 생년월일', '「받는 분」 「배송지」처럼 무엇인지 적혀 있을 때'), ('내 단어', '설정에 적어 둔 이름이나 프로젝트명')],
+ no=[('이미지 속 글자', '큰 이미지는 점선으로 표시하고 알립니다'), ('다른 사이트의 삽입 화면', '몇 곳인지 알리고 한 번에 덮을 수 있습니다'), ('문장 속에 섞인 이름', '「김한결 대리와 통화함」처럼 앞에 이름표가 없는 이름은 찾지 못합니다')],
  ai_h='AI에 보여 주기 전에 한 번 거릅니다', ai=['AI가 화면을 직접 보는 도구는 편리하지만 화면에 있는 것을 모두 봅니다. 탁본을 쓰면 사람이 먼저 확인하고, 보여 줄 것만 골라서 넘길 수 있습니다.', 'ChatGPT · Claude · Gemini 같은 AI 채팅은 긴 이미지를 줄여서 읽기 때문에 글자가 뭉개집니다. 탁본은 글자가 없는 줄을 찾아 한 변 2000px 이하 조각으로 나눕니다. 한 장씩 복사하거나 폴더로 내보내면 됩니다.', 'PC용 Claude 앱을 쓴다면 연결 기능을 켜고 채팅에 「탁본 봐」라고 입력하면 됩니다. 연결 프로그램은 편집기에서 내보낸 캡처만 읽습니다.'],
  ai_alt='탁본 편집기에서 연락처와 이메일, 계좌번호를 가린 긴 주문 목록을 조각 세 장으로 나눈 화면', ai_cap='주문 96건이 담긴 긴 페이지를 가린 뒤 세 장으로 나눈 모습입니다.',
  ways_h='캡처하는 방법은 네 가지입니다', ways=[('전체 페이지', '맨 위부터 끝까지 한 장으로 담습니다. 따라다니는 머리글은 한 번만 남기고, 늦게 뜨는 이미지는 불러올 때까지 기다립니다.', 'Alt+Shift+F'), ('범위', '시작할 곳을 누르고 스크롤한 뒤 끝날 곳을 누릅니다. 안내선이 이미지와 표, 문단의 경계에 맞춰집니다.', 'Alt+Shift+D'), ('보이는 화면', '타이머를 걸면 마우스를 올려야 나타나는 메뉴도 담을 수 있습니다.', 'Alt+Shift+V'), ('요소', '표나 카드 하나만 골라 담습니다.', 'Alt+Shift+E')],
@@ -45,8 +45,8 @@ EN = dict(lang='en', locale='en_US', url=SITE + 'en/', r='../', other='../', oth
  try_h='Paste some text to see what it finds', try_p='This page runs the same rules as the extension. Edit the text below or paste your own. What you type stays on this page.', try_label='Text to check for personal data',
  sample='Yeonwoo Paper, order 1042 (2026-12-22)\nShip to: Garam Han, (415) 555-0132\nEmail: garam10@example.com\nRefund account: 110-200-100000\nAddress: 12 Meokgol-ro, 3F, Solbit\nServer: 203.0.113.24', hide='Hide all', copy='Copy redacted text',
  yes_h='What it finds', no_h='What it misses', no_p='It works by pattern, so it can miss things or flag the wrong text. Look over important captures before you share them.',
- yes=[('Emails, IP addresses, API keys and tokens', 'In any language'), ('Card numbers and account numbers', 'Dates are left alone'), ('Phone numbers', 'US, Canadian and Korean formats, and any number written with + and a country code'), ('Korean resident ID and passport numbers', 'Other countries’ ID formats are not covered yet'), ('Names and postal addresses', 'When a table heading or form label says so, like “Customer” or “Ship to”'), ('Your own words', 'Names or project names you add in Settings')],
- no=[('Text inside images', 'Large images are outlined and pointed out'), ('Embeds from other sites', 'It tells you how many there are and can cover them all'), ('Names in running text', 'Like the ones in the text on this page')],
+ yes=[('Passwords, API keys, tokens and IP addresses', 'In config files, commands and connection URLs too'), ('Emails', 'In any language'), ('Card numbers and account numbers', 'Dates and labeled order or tracking numbers are left alone'), ('Phone numbers', 'US, Canadian and Korean formats, and any number written with + and a country code'), ('Korean resident ID, passport and driver’s license numbers', 'Other countries’ ID formats are not covered yet'), ('Names, postal addresses and dates of birth', 'When a label says so, like “Customer”, “Ship to” or “DOB”'), ('Your own words', 'Names or project names you add in Settings')],
+ no=[('Text inside images', 'Large images are outlined and pointed out'), ('Embeds from other sites', 'It tells you how many there are and can cover them all'), ('Names in running text', 'In “Spoke with Garam on Monday” nothing labels the name, so it is missed')],
  ai_h='Check it yourself before you show it to AI', ai=['Tools that let AI look at your screen are handy, but they see everything on it. With takbon a person checks first and hands over only what should be seen.', 'AI chats such as ChatGPT, Claude and Gemini shrink tall images, so the text blurs. takbon finds rows without text and splits the capture into pieces of at most 2000 px per side. Copy them one by one or export them to a folder.', 'If you use the Claude desktop app, turn on the integration and type “look at my takbon capture” in a chat. The connector reads only the captures you exported from the editor.'],
  ai_alt='The takbon editor splitting a long orders list into three images, with phones, emails and account numbers hidden', ai_cap='A page with 96 orders, hidden and split into three images.',
  ways_h='Four ways to capture', ways=[('Full page', 'Top to bottom as one image. Sticky headers appear once, and lazy images are loaded first.', 'Alt+Shift+F'), ('Range', 'Click where it starts, scroll, then click where it ends. The guide snaps to image, table and paragraph edges.', 'Alt+Shift+D'), ('Visible area', 'Set a delay to capture menus that appear on hover.', 'Alt+Shift+V'), ('Element', 'Pick a single table or card.', 'Alt+Shift+E')],
@@ -58,7 +58,7 @@ EN = dict(lang='en', locale='en_US', url=SITE + 'en/', r='../', other='../', oth
   ('How do I redact a screenshot before pasting it into ChatGPT or Claude?', 'Capture the page with takbon and copy it from “Send to AI” in the editor. If something still looks like personal data, takbon stops and asks before you copy.'),
   ('Why does text get blurry when I paste a long screenshot into ChatGPT?', 'AI chats shrink tall images before reading them. takbon splits the image between lines of text so the letters keep their size.'),
   ('Why solid black instead of blur?', 'Blurred or pixelated text can sometimes be recovered. A solid cover leaves nothing of the original letters. Pixelate is still there as a tool.'),
-  ('Does it work outside Korea?', 'Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses and API keys are found everywhere. Phone numbers are found in US, Canadian and Korean formats, and anywhere when written with + and a country code. ID formats are Korean for now.'),
+  ('Does it work outside Korea?', 'Capturing, editing and splitting work on any page. Emails, card numbers, IP addresses, passwords and API keys are found everywhere. Phone numbers are found in US, Canadian and Korean formats, and anywhere when written with + and a country code. ID formats are Korean for now.'),
   ('Is it free?', 'Yes. It is a personal open-source project under the MIT license, and anyone can read the code on GitHub.'),
   ('Which browsers does it support?', 'It is tested on Chrome. Chrome does not allow extensions to capture its settings pages, the Chrome Web Store or the new tab page.')],
  end_h='Takbon is the Korean word for a stone rubbing', end_p='It lifts a web page onto one sheet and keeps other people’s details under the ink.',
@@ -90,7 +90,7 @@ def llms():
 
 > {n['desc']} Version {VER}, MIT license, by mrshinds. 한국어: {k['desc']}
 
-takbon does not use a server, an account or analytics. Detection is pattern based and runs on the user's computer. It can miss things, and it does not read text inside images or embeds from other sites; it outlines them and reports how many there are. Names and postal addresses are found only when a table heading or form label identifies them. Phone numbers are found in Korean, US and Canadian formats and, for other countries, when written with + and a country code. Resident ID and passport formats are Korean only.
+takbon does not use a server, an account or analytics. Detection is pattern based and runs on the user's computer. It can miss things, and it does not read text inside images or embeds from other sites; it outlines them and reports how many there are. Names, postal addresses and dates of birth are found only when a table heading, form label or an inline label such as “Ship to:” identifies them. Phone numbers are found in Korean, US and Canadian formats and, for other countries, when written with + and a country code. Resident ID, passport and driver's license formats are Korean only.
 
 ## Finds
 
@@ -119,7 +119,7 @@ takbon does not use a server, an account or analytics. Detection is pattern base
 
 ## Optional
 
-- [Detection rules]({GH}/blob/main/pii.js): the whole rule set in one file
+- [Detection rules]({GH}/blob/main/pii.js): patterns. Labels for names, addresses and similar are in [label.js]({GH}/blob/main/label.js)
 - [Changelog]({GH}/blob/main/CHANGELOG.md): in Korean
 """
 def main():
@@ -128,7 +128,7 @@ def main():
     alt = ''.join(f'<xhtml:link rel="alternate" hreflang="{t["lang"]}" href="{t["url"]}"/>' for t in (KO, EN))
     wr(f'{DOCS}/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + ''.join(f'<url><loc>{t["url"]}</loc><lastmod>{DATE}</lastmod>{alt}</url>' for t in (KO, EN)) + '</urlset>\n')
     for f in ('site.css', 'site.js'): shutil.copy(f'{HERE}/{f}', f'{A}/{f}')
-    wr(f'{A}/film.js', film()); shutil.copy(f'{ROOT}/seal.js', f'{A}/seal.js'); shutil.copy(f'{ROOT}/pii.js', f'{A}/pii.js'); shutil.copy(f'{ROOT}/icons/128.png', f'{A}/icon.png')
+    wr(f'{A}/film.js', film()); shutil.copy(f'{ROOT}/seal.js', f'{A}/seal.js'); [shutil.copy(f'{ROOT}/{f}', f'{A}/{f}') for f in ('pii.js', 'label.js')]; shutil.copy(f'{ROOT}/icons/128.png', f'{A}/icon.png')
     if not os.path.exists(f'{A}/pretendard.woff2'):                     # KS X 1001 한글 2,350자 + 기호만 남긴 글꼴(SIL OFL)
         ks = ''.join(chr(c) for c in range(0xAC00, 0xD7A4) if len(chr(c).encode('euc-kr', 'ignore')) == 2); open('/tmp/chars.txt', 'w').write(ks + ''.join(map(chr, range(32, 127))) + '·—–…「」『』“”‘’→←↑↓•×©ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ')
         subprocess.run(['pyftsubset', f'{ROOT}/fonts/PretendardVariable.woff2', '--text-file=/tmp/chars.txt', '--flavor=woff2', f'--output-file={A}/pretendard.woff2', '--layout-features=kern,tnum,calt'], check=True); shutil.copy(f'{ROOT}/fonts/LICENSE.txt', f'{A}/pretendard-LICENSE.txt')

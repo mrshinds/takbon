@@ -25,8 +25,8 @@
 | 전체 페이지 → 바로 복사 | 직접 지정 | 편집기를 거치지 않고 클립보드에 복사합니다. |
 
 - **내보내기 전 확인**: 저장 · 복사 · AI 채팅에 보내기 전에 개인정보로 보이는 글자가 있으면 멈추고 묻습니다. 「가리고 저장」을 누르면 모두 가린 뒤 저장합니다. 설정에서 「항상 자동으로 가리기」를 켜면 묻지 않고 가립니다.
-  - 찾는 항목은 이름, 주소지, 전화번호, 이메일, 주민등록번호, 카드번호, 계좌번호, 여권번호, IP 주소, API 키 · 토큰이며 설정에서 고를 수 있습니다. 찾은 글자는 저장하지 않고 위치만 기억합니다.
-  - 이름과 주소지는 표의 머리글이나 입력칸에 「받는 분」 「배송지」처럼 적혀 있을 때 찾습니다. 자주 나오는 이름이나 프로젝트명은 설정의 「내 단어」에 적어 두면 늘 찾습니다.
+  - 찾는 항목은 이름, 주소지, 전화번호, 이메일, 주민등록번호, 생년월일, 카드번호, 계좌번호, 여권번호, 운전면허번호, IP 주소, 비밀번호, API 키 · 토큰이며 설정에서 고를 수 있습니다. 찾은 글자는 저장하지 않고 위치만 기억합니다.
+  - 이름과 주소지, 생년월일은 「받는 분」 「배송지」처럼 무엇인지 적혀 있을 때 찾습니다. 비밀번호와 앞머리가 없는 키는 `DB_PASSWORD=…`나 「비밀번호」 칸처럼 이름이 붙어 있을 때 찾습니다. 주문번호와 운송장번호라고 적힌 번호, 커밋 해시는 알리지 않습니다. 자주 나오는 이름이나 프로젝트명은 설정의 「내 단어」에 적어 두면 늘 찾습니다.
   - 다른 사이트의 삽입 화면과 큰 이미지는 글자를 읽을 수 없으므로 점선으로 표시하고 몇 곳인지 알립니다. 「이곳도 가리기」로 한 번에 덮을 수 있습니다.
   - 흐리게 하지 않고 불투명하게 덮습니다. 가린 자리의 PDF 링크를 지우고, 낙관 · 파일 이름에 든 개인정보도 함께 가립니다.
 - **편집기**: 자르기, 펜, 형광펜, 사각형, 원, 화살표, 선, 글자, 번호, 모자이크, 검게 가리기를 지원합니다. 되돌리기는 Ctrl+Z, 저장은 Ctrl+S입니다.
@@ -59,7 +59,7 @@
 
 ## 알려진 한계
 
-- 개인정보 찾기는 글자의 모양을 보고 판단하므로 놓치거나 잘못 찾을 수 있습니다. 이미지 속 글자와 다른 사이트의 삽입 화면은 읽지 못합니다. 이름과 주소는 표나 입력칸에 무엇인지 적혀 있을 때만 찾고, 문장 속에 섞인 것은 찾지 못합니다. 중요한 캡처는 내보내기 전에 한 번 더 확인하는 것이 좋습니다.
+- 개인정보 찾기는 글자의 모양을 보고 판단하므로 놓치거나 잘못 찾을 수 있습니다. 이미지 속 글자와 다른 사이트의 삽입 화면은 읽지 못합니다. 이름과 주소, 생년월일은 무엇인지 적혀 있을 때만 찾고, 문장 속에 섞인 것은 찾지 못합니다. 중요한 캡처는 내보내기 전에 한 번 더 확인하는 것이 좋습니다.
 - 페이지 바닥글(`footer`)에 있는 회사 연락처와 주소는 공개된 정보로 보고 알리지 않습니다.
 - 도록에는 가리지 않은 원본이 남습니다. 이 컴퓨터의 크롬에만 저장되며, 편집기의 「원본 지우기」나 설정의 「가려서 내보내면 원본 지우기」로 가린 이미지만 남길 수 있습니다.
 - 크롬 정책상 `chrome://` 페이지, 크롬 웹 스토어, 새 탭은 캡처할 수 없습니다.
@@ -95,7 +95,7 @@ takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or 
 
 **Capture** — Full page (Alt+Shift+F) with sticky headers shown once, lazy images loaded, and open dialogs expanded to their full length. Range (Alt+Shift+D): click to start, scroll, click to end; the guide snaps to image, table and paragraph edges. Visible area (Alt+Shift+V) with an optional 3/5/10 s delay. Element (Alt+Shift+E). Full page → copy (assign your own key).
 
-**Checks before sharing** — If a capture seems to contain personal data, takbon pauses before you save, copy or send it to an AI chat, and hides everything in one click. It looks for emails, card and account numbers, IP addresses, API keys and tokens, phone numbers (Korea, the US and Canada, and any number written with + and a country code), and Korean resident ID and passport numbers. Names and postal addresses are found when a table heading or form label says so, such as “Customer” or “Ship to”, and you can add your own words to look for. Hidden areas are covered with solid black, links under them are removed from PDFs, and file names and source stamps are cleaned too. Turn on “Always hide automatically” to skip the question. Everything runs on your computer, and only positions are kept, never the text. It works by pattern, so it can miss things. It can't read large images or embeds from other sites, so it outlines them and tells you how many there are. Names in the middle of a sentence are not detected.
+**Checks before sharing** — If a capture seems to contain personal data, takbon pauses before you save, copy or send it to an AI chat, and hides everything in one click. It looks for emails, card and account numbers, IP addresses, passwords, API keys and tokens, phone numbers (Korea, the US and Canada, and any number written with + and a country code), and Korean resident ID, passport and driver's license numbers. Names, postal addresses and dates of birth are found when a label says so, such as “Customer” or “Ship to”, passwords and keys without a fixed prefix when their name is next to them, such as `DB_PASSWORD=`, and you can add your own words to look for. Hidden areas are covered with solid black, links under them are removed from PDFs, and file names and source stamps are cleaned too. Turn on “Always hide automatically” to skip the question. Everything runs on your computer, and only positions are kept, never the text. It works by pattern, so it can miss things. It can't read large images or embeds from other sites, so it outlines them and tells you how many there are. Names in the middle of a sentence are not detected.
 
 **History** — Recent captures stay on your computer. After you hide something you can delete the original so only the hidden version remains, or set how long captures are kept.
 

@@ -639,7 +639,7 @@
       }
       const headRow = tr => tr.parentElement.tagName === 'THEAD' || (tr.cells.length > 1 && [...tr.cells].every(c => c.tagName === 'TH')) || (tr === tr.closest('table').rows[0] && tr.cells.length > 1 && [...tr.cells].filter(c => LABEL.of(c.textContent)).length >= 2 && ![...tr.cells].some(c => PII.find(c.textContent).length) && (() => { const next = tr.closest('table').rows[1]; return next && next.cells.length === tr.cells.length && !LABEL.of(next.cells[0].textContent); })());
       function pairs() {
-        for (const { el, k } of [...tags].sort((a, b) => (a.k.t === 'address' ? 0 : 1) - (b.k.t === 'address' ? 0 : 1))) {   // 주소를 먼저: 찾은 주소가 이름의 짝이 된다
+        for (const { el, k, n: word } of [...tags].sort((a, b) => (a.k.t === 'address' ? 0 : 1) - (b.k.t === 'address' ? 0 : 1))) {   // 주소를 먼저: 찾은 주소가 이름의 짝이 된다
           if (!wants(k.t) || late()) continue;
           const cell = el.closest('td,th'), table = cell && cell.closest('table');
           if (cell && table && LABEL.of(cell.textContent)) {
@@ -672,6 +672,7 @@
           if (dt) { if (k.sure || withPerson(dt.closest('dl') || dt.parentElement, el)) for (let n = dt.nextElementSibling; n && n.tagName === 'DD'; n = n.nextElementSibling) value(k, n, k.sure); continue; }
           if (el.closest('label')) continue;               // 입력칸의 이름표는 아래 fields에서
           /* 나란한 칸: <span>받는 분</span><span>홍길동</span>, 한 겹 싸여 있어도 */
+          if (!LABEL.of(el.textContent)) { const v = word.nextElementSibling; if (v && !LABEL.of(v.textContent) && (k.sure || withPerson(small(kin(el, 1)), el))) value(k, v, k.sure); continue; }   // <p>받는 분 <b>홍길동</b></p>: 값이 같은 상자에 있으면 다음 상자를 보지 않는다
           let n = el; for (let i = 0; i < 2 && n && !n.nextElementSibling && n.parentElement && LABEL.of(n.parentElement.textContent); i++) n = n.parentElement;
           const next = n && n.nextElementSibling; if (!next || LABEL.of(next.textContent)) continue;
           if (k.sure || withPerson(small(kin(n, 2)), el)) value(k, next, k.sure);
@@ -741,7 +742,7 @@
         if (n.nodeType === 3) {
           const v = n.nodeValue, el = n.parentElement;
           if (byLabel && el && !/^(TEXTAREA|SELECT|OPTION)$/.test(el.tagName)) {
-            const k = v.length <= 60 && LABEL.of(v); if (k) tags.push({ el, k });
+            const k = v.length <= 60 && LABEL.of(v); if (k) tags.push({ el, k, n });
             if (/[:：]/.test(v) && near(el)) lines.add(blockOf(el));
           }
           if (pem || v.includes('PRIVATE KEY')) pemLine(v, el);

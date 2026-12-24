@@ -109,7 +109,7 @@ export function contextText(rec, tiles, { el = true, heading = '', mask = true, 
   return mask ? maskText(out) : out;
 }
 /** 이름과 주소는 글자 모양만으로 가릴 수 없다. 요소에서 찾았으면 요소의 글자와 HTML을 글로 내보내지 않는다 */
-export const bareEl = (rec, mask) => mask && (rec.pii || []).some(q => q.t === 'name' || q.t === 'address') ? { ...rec.el, text: '', html: '' } : rec.el;
+export const bareEl = (rec, mask) => mask && (rec.pii || []).some(q => /^(?:name|address|birth|account|license|password|secret)$/.test(q.t)) ? { ...rec.el, text: '', html: '' } : rec.el;
 function contextRaw(rec, tiles, { el, heading, total, mask }) {
   const c = rec.ctx || {}, k = rec.scale || 1;
   const L = [];
