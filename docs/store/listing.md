@@ -49,7 +49,7 @@ Screenshots often carry someone else's email, card number or account number with
 
 ■ Checks before you share
 · Pauses when it finds emails, card or account numbers, IP addresses, passwords, API keys or tokens, phone numbers (Korea, US and Canada, or any number with + and a country code), and Korean resident ID, passport or driver's license numbers.
-· Finds names and addresses when a table heading or form label says so, such as “Customer” or “Ship to”. Add your own words to look for, too.
+· Finds names, addresses and dates of birth when a label says so, such as “Customer” or “Ship to”. Add your own words to look for, too.
 · Outlines large images and embeds from other sites, which it can't read, and tells you about them.
 · “Hide and save” covers them all, then saves. Turn on “Always hide automatically” to skip the question.
 · Covers with solid black, not blur. Links under hidden areas are removed from PDFs, and file names are cleaned too.
