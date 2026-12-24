@@ -1,0 +1,25 @@
+# MCP Registry에 server.json을 올린다. GitHub OIDC로 io.github.mrshinds 이름공간을 증명하므로 열쇠가 필요 없다.
+# Release에 takbon.mcpb를 올린 뒤 Actions 화면에서 「Run workflow」로 돌린다.
+name: registry
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: mcp-publisher 받기
+        run: curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+      - name: Release 파일이 server.json의 sha256과 같은지 확인
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ext.mcpb" "$(jq -r '.packages[0].identifier' server.json)"
+          echo "$(jq -r '.packages[0].fileSha256' server.json)  $RUNNER_TEMP/ext.mcpb" | sha256sum -c
+      - name: server.json 검사
+        run: ./mcp-publisher validate
+      - name: 로그인 (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+      - name: 게시
+        run: ./mcp-publisher publish --skip-existing
