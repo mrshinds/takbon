@@ -18,7 +18,7 @@ globalThis.TAKBON_PII = (() => {
   /* 이름=값: 비밀번호와 키는 모양이 정해져 있지 않으므로 앞에 붙은 이름을 본다 */
   const PW = 'pass(?:word|wd|phrase|code)|pwd|(?<![A-Za-z])pw|(?<=[_-])pass|비밀 ?번호|패스워드|비번|암호';
   const SK = 'secret(?:[ _-]?(?:access)?[ _-]?key)?|(?:api|access|account|private|encryption|signing|auth|master|service|role|anon|rest|admin|app)[ _-]?key|token|시크릿(?: ?키)?|토큰|(?:API|비밀|인증|액세스|엑세스|어드민|admin|javascript|앱) ?키';
-  const SEP = '\\d?["\'\\]]?[ \\t\\u00a0]{0,3}(?:=>|:=|[:=：])[ \\t\\u00a0]{0,3}(?:"([^"\\u0000\\n]{1,4000})"|\'([^\'\\u0000\\n]{1,4000})\'|`([^`\\u0000\\n]{1,4000})`|([^\\s"\'`\\u0000]{1,4000}))';
+  const SEP = '(?:_(?:base(?:64)?|b64|value))?\\d?["\'\\]]?[ \\t\\u00a0]{0,3}(?:=>|:=|[:=：])[ \\t\\u00a0]{0,3}(?:"([^"\\u0000\\n]{1,4000})"|\'([^\'\\u0000\\n]{1,4000})\'|`([^`\\u0000\\n]{1,4000})`|([^\\s"\'`\\u0000]{1,4000}))';
   const RULES = [
     ['secret', new RegExp(KEYED.join('|'), 'g')],
     ['secret', /-----BEGIN (?:[A-Z]+ ){0,3}PRIVATE KEY(?: BLOCK)?-----(?:[^-]|-(?!----))*(?:-----END (?:[A-Z]+ ){0,3}PRIVATE KEY(?: BLOCK)?-----)?/g, 'pem'],
@@ -85,6 +85,7 @@ globalThis.TAKBON_PII = (() => {
     if (how.input) return len;
     if (/\s/.test(v) && !(how.env && how.quoted)) return 0;
     if (/^\d+[-~–]\d+$|^\d+\/[a-z]|^0x[\da-f]+$/i.test(v) || /^(?:required|nullable|string|sometimes|min|max)[|:,]/i.test(v)) return 0;   // 8-20 · required|min:8
+    if (/^[a-z_-]*pass(?:word|wd)?[a-z_-]*$/i.test(v)) return 0;                                                   // mysecretpassword 같은 설명서의 값
     if (how.env) return len;
     if (/^[A-Za-z_]\w*$/.test(v) && /pass(?:word|wd)|pwd|secret|token/i.test(v)) return 0;                      // password2 · db_password1
     if (num) return len;

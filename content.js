@@ -752,7 +752,7 @@
           block(blockOf(el));
         } else {
           const tag = n.tagName;
-          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && (TYPED.test(n.type) || n.type === 'date'))) { if (near(n)) inputs.push(n); }
+          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && (TYPED.test(n.type) || n.type === 'date'))) { if (near(n) && !/, 0\)$/.test(css(n).webkitTextFillColor)) inputs.push(n); }   // 글자를 투명하게 둔 입력칸(GitHub 코드 화면)은 뒤에 보이는 글자를 따로 본다
           else if ((tag === 'IFRAME' || tag === 'FRAME') && depth < 3) {
             let sub = null; try { sub = n.contentDocument; } catch { }
             if (!sub || !sub.body) { cannot('frame', n, 40, 40); continue; }
