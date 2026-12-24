@@ -50,31 +50,37 @@
 
 ## 자세한 설명 — English
 
-Screenshots often carry someone else's email, card number or account number without you noticing. Before you save, copy or send a capture to an AI chat, takbon looks for text that seems to be personal data, tells you, and hides it in one click. Everything runs on your computer.
+It's easy to take a screenshot without noticing that someone else's contact details or account number is in it. takbon finds text that looks like personal data in your capture, marks it, and lets you hide it all in one click before you save or share the image.
 
-■ Checks before you share
-· Pauses when it finds emails, card or account numbers, IP addresses, passwords, API keys or tokens, phone numbers (Korea, US and Canada, or any number with + and a country code), and Korean resident ID, passport or driver's license numbers.
-· Finds names, addresses and dates of birth when a label says so, such as “Customer” or “Ship to”. Add your own words to look for, too.
-· Outlines large images and embeds from other sites, which it can't read, and tells you about them.
-· “Hide and save” covers them all, then saves. Turn on “Always hide automatically” to skip the question.
-· Covers with solid black, not blur. Links under hidden areas are removed from PDFs, and file names are cleaned too.
-· Only positions are kept, never the text. After hiding, you can delete the original and keep only the hidden version.
+[Finding personal data]
+- Finds emails, card numbers, account numbers and phone numbers. Phone numbers are found in US, Canadian and Korean formats, and in any format that starts with + and a country code.
+- Finds IP addresses, passwords and API keys, which often show up on developer screens.
+- Finds names, addresses and dates of birth when a label such as "Customer" or "Ship to" is next to them.
+- Finds Korean resident ID, passport and driver's license numbers. ID formats from other countries are not supported yet.
+- You can add names or project names that should always be hidden in Settings.
 
-■ Redact before you show it to AI
-Share a screenshot with ChatGPT, Claude or Gemini and show only what you mean to. Tall captures are split between lines of text so the words stay readable.
+[Hiding it]
+- One button hides everything that was found. If you don't want to click it every time, you can turn on automatic hiding.
+- Hidden text is covered with solid black, not blurred.
+- Personal data in PDF links and file names is removed too.
 
-■ Capture
-· Full page (Alt+Shift+F) — sticky headers appear once, and lazy images are loaded first.
-· Range (Alt+Shift+D) — click where it starts, scroll, click where it ends. The guide snaps to image, table and paragraph edges.
-· Visible area (Alt+Shift+V) and element (Alt+Shift+E), with an optional delay for hover menus.
+[Capturing]
+- Full page (Alt+Shift+F): captures the whole page as one image, including the parts you have to scroll to see.
+- Range (Alt+Shift+D): click where to start, scroll, and click where to end. Only the part in between is captured.
+- Visible area (Alt+Shift+V): captures only what is on the screen now.
+- Element (Alt+Shift+E): captures one part of the page, such as a table or a card.
 
-■ Edit and save
-Crop, pen, highlighter, shapes, arrows, text, numbered steps, pixelate. Save as PNG, JPG, or PDF with clickable links.
+[Editing and saving]
+- Crop, pen, highlighter, shapes, arrows, text, numbers and pixelate.
+- Save as PNG, JPG or PDF, or copy to the clipboard. Links on the page still work in the PDF.
+- When you upload a long capture to ChatGPT, Claude or Gemini, the text can become too blurry to read. You can split the image into several smaller ones instead.
 
-■ Good to know
-Detection works by pattern, so it can miss things or flag the wrong text. It does not detect text inside images or names in the middle of a sentence. Look over important captures before you share them.
+[Before you use it]
+- It can miss personal data or mark the wrong text. Please check important captures yourself before you share them.
+- It can't read text inside images or in content embedded from other sites. The editor shows you where the larger ones are.
+- It doesn't find names in the middle of a sentence.
 
-No servers, accounts or analytics. Open source on GitHub (MIT).
+Captures are stored only on your computer and are not sent anywhere. The personal data it finds and your usage are not collected. It is free, needs no account, and the source code is on GitHub.
 
 ## 한 줄 목적(Single purpose)
 
