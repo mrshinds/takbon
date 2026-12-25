@@ -5,6 +5,7 @@ import sys, os, json, re, html, shutil, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); DOCS = f'{ROOT}/docs'; A = f'{DOCS}/assets'
 SITE = 'https://mrshinds.github.io/takbon/'; GH = 'https://github.com/mrshinds/takbon'; STORE = 'https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb'; FAIRY = 'https://fairy.hada.io/@takbon'
 VER = json.load(open(f'{ROOT}/manifest.json', encoding='utf-8'))['version']; DATE = '2026-12-24'       # 공개하는 날로 바꾼다
+VIDEO_AT = '2026-12-24T12:00:00+09:00'       # 지금 시연 영상을 처음 올린 때. 영상을 바꿀 때만 고친다(구글은 시각과 시간대까지 요구한다)
 rd = lambda p: open(p, encoding='utf-8').read()
 def wr(p, s): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8', newline='\n').write(s)
 
@@ -69,7 +70,7 @@ def ld(t):
     app = {'@type': 'SoftwareApplication', '@id': SITE + '#app', 'name': 'takbon (탁본)', 'alternateName': ['탁본', 'takbon — Privacy-Safe Screenshot', '탁본 — 개인정보 걱정 없는 화면 캡처'], 'description': t['desc'], 'applicationCategory': 'BrowserApplication', 'applicationSubCategory': 'Screenshot', 'operatingSystem': 'Google Chrome', 'softwareVersion': VER, 'inLanguage': ['ko', 'en'], 'isAccessibleForFree': True,
         'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'KRW'}, 'license': 'https://opensource.org/license/mit', 'url': t['url'], 'downloadUrl': STORE, 'installUrl': STORE, 'sameAs': [GH, STORE], 'image': f"{SITE}assets/og-{t['lang']}.jpg", 'author': {'@type': 'Person', 'name': 'mrshinds', 'url': 'https://github.com/mrshinds'}, 'featureList': [a for a, *_ in t['ways']] + [a for a, _ in t['yes']]}
     faq = {'@type': 'FAQPage', 'inLanguage': t['lang'], 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in t['faq']]}
-    vid = {'@type': 'VideoObject', 'name': t['h1'], 'description': t['video_alt'], 'thumbnailUrl': f"{SITE}assets/takbon-{t['lang']}.jpg", 'contentUrl': f"{SITE}assets/takbon-{t['lang']}.mp4", 'uploadDate': DATE, 'duration': 'PT15S'}
+    vid = {'@type': 'VideoObject', 'name': t['h1'], 'description': t['video_alt'], 'thumbnailUrl': f"{SITE}assets/takbon-{t['lang']}.jpg", 'contentUrl': f"{SITE}assets/takbon-{t['lang']}.mp4", 'uploadDate': VIDEO_AT, 'duration': 'PT15S'}
     return json.dumps({'@context': 'https://schema.org', '@graph': [app, faq, vid]}, ensure_ascii=False, indent=1).replace('<', '\\u003c')
 def page(t):
     v = {k: e(x) if isinstance(x, str) else x for k, x in t.items()}; li = lambda xs: ''.join(f'<li><b>{e(a)}</b><span>{e(b)}</span></li>' for a, b in xs); dl = lambda xs, w=False: ''.join(f'<div><dt>{e(a)}</dt><dd>{e(b)}</dd></div>' for a, b in xs)
