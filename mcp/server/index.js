@@ -66,8 +66,8 @@ const EN = {
   tooLong: '(The note was left out because it is long. It is in context.md in the folder.)',
   item: (i, w, a, title, n, url, name) => `${i}) ${w} (${a}) · ${title} · ${n} image${n === 1 ? '' : 's'}${url ? ' · ' + url : ''} — capture: "${name}"`,
   list: (all, n, where) => `The ${n} most recent of ${all} takbon capture${all === 1 ? '' : 's'} (folder: ${where})`,
-  found: (all, hit, n, cond) => `${hit} of ${all} takbon capture${all === 1 ? '' : 's'} match ${cond}` + (hit > n ? `; showing the ${n} most recent` : '') + '. Numbers count from the most recent of all captures.',
-  none: (all, cond) => `None of the ${all} takbon capture${all === 1 ? '' : 's'} match ${cond}. Try fewer words or a wider date range.`,
+  found: (all, hit, n, cond) => `${hit} of ${all} takbon capture${all === 1 ? '' : 's'} match${hit === 1 ? 'es' : ''} ${cond}` + (hit > n ? `; showing the ${n} most recent` : '') + '. Numbers count from the most recent of all captures.',
+  none: (all, cond) => `No takbon capture matches ${cond} (looked through ${all}). Try fewer words or a wider date range.`,
   badDate: (k, v) => `Write ${k} like 2026-12-25 (got: ${v}).`
 };
 const say = lang => lang === 'ko' ? KO : EN;

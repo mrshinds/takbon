@@ -41,7 +41,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/mrshinds/takbon/releases/download/mcp-v1.3.0/takbon.mcpb",
       "version": "1.3.0",
-      "fileSha256": "24bd74e1d05f07d74f05a2810317726366ede78e9305b6c38de966e34f2a28d1",
+      "fileSha256": "59cbd7a012909e3efeab53157167ca0b766e29ccec9b12b8923455b0c040f6f6",
       "transport": {
         "type": "stdio"
       }
