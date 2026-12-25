@@ -1,0 +1,45 @@
+{
+  "name": "takbon",
+  "version": "1.3.0",
+  "description": "MCP server for takbon, a Chrome extension that finds and hides personal data in web page captures. Lets Claude Code, Cursor and other clients see the captures you checked. 탁본 캡처를 AI 도구에서 보는 MCP 서버",
+  "mcpName": "io.github.mrshinds/takbon",
+  "bin": {
+    "takbon": "server/index.js"
+  },
+  "files": [
+    "server",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=16"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "screenshot",
+    "web-page-capture",
+    "full-page-screenshot",
+    "redact",
+    "privacy",
+    "chrome-extension",
+    "claude",
+    "cursor",
+    "takbon",
+    "탁본"
+  ],
+  "license": "MIT",
+  "author": "mrshinds",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrshinds/takbon.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://mrshinds.github.io/takbon/",
+  "bugs": {
+    "url": "https://github.com/mrshinds/takbon/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

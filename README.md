@@ -46,6 +46,8 @@
 - **Claude 연동**: 캡처를 열려 있는 claude.ai 채팅에 바로 첨부하거나 PC용 Claude 앱으로 보냅니다. 켤 때 claude.ai 접근 권한을 요청합니다. PC 앱으로 보내려면 설정에서 받은 `takbon.mcpb`를 Claude 앱 설정 › 확장 프로그램에 끌어다 놓고, 앱 채팅에서 「탁본 봐」라고 입력합니다. 앱 확장은 캡처 폴더를 읽기만 하고 네트워크를 쓰지 않습니다([코드](mcp/server/index.js)).
 - **수신함 폴더로 나눠 넣기**: 크롬 다운로드 위치가 「…수신함」으로 끝나는 폴더이면 탁본 캡처는 `탁본\`에, 그 밖의 다운로드는 `다운로드\`에 나눠 저장합니다. 이 기능을 켜 둔 동안에는 크롬의 모든 다운로드 파일 이름을 탁본이 정합니다.
 
+Claude 앱뿐 아니라 Claude Code와 Cursor 등에서도 캡처를 볼 수 있습니다. 「Claude 연동」을 켜지 않아도 「폴더로 내보내기」로 저장한 캡처를 읽습니다. 설치 방법은 [mcp/README.md](mcp/README.md)에 있습니다.
+
 ## 권한
 
 | 권한 | 쓰는 곳 |
@@ -75,9 +77,9 @@
 node tests/pii_rules.mjs                          # 개인정보 찾기 규칙
 python3 tests/privacy.py . <결과 폴더>             # 내보내는 길마다 확인 · 가리기(크롬 필요)
 python3 tests/motion.py . <결과 폴더>              # 움직임(크롬 필요)
-python3 tests/mcp.py                              # Claude 앱 확장
+python3 tests/mcp.py                              # MCP 서버(Claude 앱 · Claude Code · Cursor)
 sh scripts/pack.sh                                # 스토어에 올릴 zip
-python3 scripts/pack_mcp.py                       # Claude 앱 확장 묶음(app/takbon.mcpb)
+python3 scripts/pack_mcp.py                       # MCP 서버 묶음(dist/takbon.mcpb)과 server.json
 python3 scripts/site/build.py                     # 소개 페이지(docs/)
 ```
 
@@ -106,6 +108,8 @@ takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or 
 **Send to AI chats** — AI chats shrink tall screenshots until the text is unreadable. takbon splits captures into pieces of at most 2000 px per side, between lines of text, so you can paste them one by one or export them as a folder.
 
 **Optional integrations** (Settings › Integrations, off by default) — Claude: add captures to an open claude.ai chat or send them to the Claude desktop app (asks for claude.ai access when turned on). Inbox sorting: route downloads into subfolders when Chrome's download folder ends in “수신함”.
+
+**Claude Code, Cursor and other AI tools** — An [MCP server](mcp/README.md#english) lets them see the captures you checked and exported to a folder. It reads only takbon's capture folder and uses no network.
 
 **Privacy** — See [PRIVACY.md](PRIVACY.md). No analytics, no servers, no accounts.
 
