@@ -83,6 +83,12 @@ python3 scripts/pack_mcp.py                       # MCP 서버 묶음(dist/takbo
 python3 scripts/site/build.py                     # 소개 페이지(docs/)
 ```
 
+## 라이선스
+
+코드는 MIT 라이선스입니다. 자유롭게 쓰고 고치고 배포할 수 있습니다.
+
+「탁본」 · 「takbon」 이름과 로고, 아이콘은 여기에 포함되지 않습니다. 다른 제품에 쓰거나, 고친 버전을 공식 탁본처럼 보이게 하는 것은 허용하지 않습니다. 「탁본을 바탕으로 만들었습니다」라고 밝히는 것은 괜찮습니다.
+
 ## 후원
 
 탁본이 쓸모 있었다면 [Fairy](https://fairy.hada.io/@takbon)에서 후원할 수 있습니다. 받은 후원과 사용처는 후원 페이지에 정리해 두겠습니다.
@@ -115,6 +121,6 @@ takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or 
 
 **Install** — From the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbhgofghgmknfmkikhbofkllionlifb), or load this folder unpacked from `chrome://extensions` with Developer mode on.
 
-**License** — MIT.
+**License** — The code is MIT licensed, so you can use, change and share it freely. The takbon (탁본) name, logo and icons are not covered. Please don't use them for another product, or in a way that makes a modified version look like the official one. Saying that your work is "based on takbon" is fine.
 
 **Support** — If takbon is useful to you, you can sponsor it on [Fairy](https://fairy.hada.io/@takbon).
