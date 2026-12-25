@@ -1,14 +1,14 @@
 """Claude 앱 확장 묶기: mcp/ → dist/takbon.mcpb, 그리고 MCP 레지스트리 등록 파일 server.json의 판 · 주소 · 지문을 맞춘다.
-같은 내용이면 언제 묶어도 지문(SHA-256)이 같다. 크롬 확장 속 app/takbon.mcpb는 확장의 새 판을 낼 때만 --ext로 함께 바꾼다.
+압축하지 않고 담아, 같은 내용이면 어느 컴퓨터에서 묶어도 지문(SHA-256)이 같다. 크롬 확장 속 app/takbon.mcpb는 확장의 새 판을 낼 때만 --ext로 함께 바꾼다.
 사용: python3 scripts/pack_mcp.py [--ext]"""
 import json, os, sys, shutil, zipfile, hashlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT); os.makedirs('dist', exist_ok=True); OUT = 'dist/takbon.mcpb'
 load = lambda f: json.load(open(f, encoding='utf-8'))
 m, pkg = load('mcp/manifest.json'), load('mcp/package.json'); v = m['version']
 if not (v == pkg['version'] and f"const VERSION = '{v}';" in open('mcp/server/index.js', encoding='utf-8').read()): sys.exit('판 번호가 서로 다릅니다: mcp/manifest.json · mcp/package.json · mcp/server/index.js')
-with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_STORED) as z:
     for f in ('manifest.json', 'icon.png', 'server/index.js'):
-        i = zipfile.ZipInfo(f, (2026, 1, 1, 0, 0, 0)); i.compress_type = zipfile.ZIP_DEFLATED; i.external_attr = 0o644 << 16; z.writestr(i, open(f'mcp/{f}', 'rb').read().replace(b'\r\n', b'\n') if not f.endswith('.png') else open(f'mcp/{f}', 'rb').read())
+        i = zipfile.ZipInfo(f, (2026, 1, 1, 0, 0, 0)); i.compress_type = zipfile.ZIP_STORED; i.external_attr = 0o644 << 16; z.writestr(i, open(f'mcp/{f}', 'rb').read().replace(b'\r\n', b'\n') if not f.endswith('.png') else open(f'mcp/{f}', 'rb').read())
 sha = hashlib.sha256(open(OUT, 'rb').read()).hexdigest()
 s = {'$schema': 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json', 'name': pkg['mcpName'], 'title': 'takbon (탁본)',
      'description': 'Read web page captures you checked and exported with the takbon Chrome extension. Local only.', 'version': v,
