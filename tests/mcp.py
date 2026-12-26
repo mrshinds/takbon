@@ -24,7 +24,7 @@ t, r = ask(home, 'takbon_view', lang='en_US.UTF-8'); ok('M2 폴더가 없을 때
 add(cap, '2026-12-21_101010_예전 화면', 2, text=ctx('예전 화면', 'https://yeonwoo.example/old')); add(cap, '2026-12-22_111111_주문 관리', 5, noise=True, text=ctx('주문 관리', 'https://yeonwoo.example/orders')); add(cap, '2026-12-22_121212_남의 사진')
 init, tools, pr = talk(home, {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 't', 'version': '1'}}}, {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}, {'jsonrpc': '2.0', 'id': 3, 'method': 'prompts/list'})
 m, s, pkg = load(f'{d}/manifest.json'), load(f'{ROOT}/server.json'), load(f'{ROOT}/mcp/package.json'); npm, mcpb = [next(p for p in s['packages'] if p['registryType'] == k) for k in ('npm', 'mcpb')]
-ok('M13 판 번호가 모두 같다', len({init['result']['serverInfo']['version'], m['version'], s['version'], pkg['version'], npm['version'], mcpb['version']}) == 1, m['version'])
+ok('M13 서버의 판 번호가 모두 같다', len({init['result']['serverInfo']['version'], m['version'], s['version'], npm['version'], mcpb['version']}) == 1, m['version']); num = lambda x: tuple(map(int, x.split('.'))); ok('M13 npm 판은 서버 판과 같거나 앞선다', num(pkg['version']) >= num(m['version']), pkg['version'])
 T = tools['result']['tools']; ok('M8 도구 둘 다 읽기 전용', [x['name'] for x in T] == ['takbon_view', 'takbon_list'] and all(x['annotations']['readOnlyHint'] for x in T)); ok('도구 이름이 묶음 설명과 같다', [x['name'] for x in m['tools']] == [x['name'] for x in T])
 eng = lambda x, n: x[0].isascii() and len(re.findall('[a-z]', x)) >= n          # 영어로 시작하고 영어 설명이 충분한가
 ok('M3 도구 · 설정 설명을 영어만 읽어도 뜻이 통한다', all(eng(x['description'], 150) for x in T) and all(eng(p['description'], 15) for x in T for p in x['inputSchema']['properties'].values()) and 'Leave this as it is' in m['user_config']['capture_dir']['description'])
@@ -74,7 +74,7 @@ ok('M9 폴더 밖 경로', all(ask(home, 'takbon_view', {'capture': c})[1]['isEr
 
 # --- 설치 ---
 w = tempfile.mkdtemp(); subprocess.run(['npm', 'pack', '--silent', '--pack-destination', w], cwd=f'{ROOT}/mcp', check=True, capture_output=True); tgz = f'{w}/{pkg["name"]}-{pkg["version"]}.tgz'; names = sorted(n.split('/', 1)[1] for n in tarfile.open(tgz).getnames())
-ok('M12 npm 묶음에 필요한 파일만', names == ['LICENSE', 'README.md', 'package.json', 'server/index.js'], f'{os.path.getsize(tgz) // 1024}KB')
+ok('M12 npm 묶음에 필요한 파일만', names == ['LICENSE', 'README.md', 'package.json', 'server/index.js', 'shot/index.d.ts', 'shot/index.js', 'shot/page.js'], f'{os.path.getsize(tgz) // 1024}KB')
 subprocess.run(['npm', 'install', '--silent', '--no-audit', '--no-fund', '--prefix', w, tgz], check=True, capture_output=True); cmd = f'{w}/node_modules/.bin/takbon'
 e = {'PATH': os.environ['PATH'], 'HOME': home, 'LANG': 'en_US.UTF-8'}; r = subprocess.run([cmd], input='\n'.join(map(json.dumps, [{'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, call('takbon_view', {'capture': '2'})])) + '\n', capture_output=True, text=True, env=e, timeout=30); out = [json.loads(l) for l in r.stdout.splitlines()]
 ok('M12 설치한 명령으로 도구가 보이고 캡처를 읽는다', len(out[0]['result']['tools']) == 2 and any(c['type'] == 'image' for c in out[1]['result']['content']))

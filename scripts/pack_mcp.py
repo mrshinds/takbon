@@ -5,7 +5,9 @@ import json, os, sys, shutil, zipfile, hashlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT); os.makedirs('dist', exist_ok=True); OUT = 'dist/takbon.mcpb'
 load = lambda f: json.load(open(f, encoding='utf-8'))
 m, pkg = load('mcp/manifest.json'), load('mcp/package.json'); v = m['version']
-if not (v == pkg['version'] and f"const VERSION = '{v}';" in open('mcp/server/index.js', encoding='utf-8').read()): sys.exit('판 번호가 서로 다릅니다: mcp/manifest.json · mcp/package.json · mcp/server/index.js')
+# npm 패키지에는 서버 말고 「찾아서 가리고 찍기」도 들어 있어, npm 판이 서버 판보다 앞설 수 있다. 레지스트리에는 서버가 바뀐 판만 적는다
+num = lambda x: tuple(map(int, x.split('.')))
+if not (num(v) <= num(pkg['version']) and f"const VERSION = '{v}';" in open('mcp/server/index.js', encoding='utf-8').read()): sys.exit('판 번호가 맞지 않습니다: mcp/manifest.json · mcp/package.json · mcp/server/index.js')
 with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_STORED) as z:
     for f in ('manifest.json', 'icon.png', 'server/index.js'):
         i = zipfile.ZipInfo(f, (2026, 1, 1, 0, 0, 0)); i.compress_type = zipfile.ZIP_STORED; i.external_attr = 0o644 << 16; z.writestr(i, open(f'mcp/{f}', 'rb').read().replace(b'\r\n', b'\n') if not f.endswith('.png') else open(f'mcp/{f}', 'rb').read())

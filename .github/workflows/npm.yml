@@ -1,4 +1,4 @@
-# npm에 MCP 서버(mcp/)의 새 판을 올린다. Actions 화면에서 「Run workflow」로 돌린다.
+# npm에 takbon 패키지(mcp/)의 새 판을 올린다. Actions 화면에서 「Run workflow」로 돌린다.
 # npm의 trusted publisher(GitHub OIDC)로 인증하므로 저장소에 토큰을 두지 않는다. 첫 판은 컴퓨터에서 직접 올리고, npm 설정에 이 파일 이름을 등록한 뒤부터 쓴다.
 name: npm
 on:
@@ -23,5 +23,7 @@ jobs:
           python3 scripts/pack_mcp.py
           git diff --exit-code server.json
           python3 tests/mcp.py
+          node scripts/shot/build.mjs --check
+          node tests/shot_rules.mjs
       - run: npm publish
         working-directory: mcp

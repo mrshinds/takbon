@@ -46,7 +46,16 @@
 - **Claude 연동**: 캡처를 열려 있는 claude.ai 채팅에 바로 첨부하거나 PC용 Claude 앱으로 보냅니다. 켤 때 claude.ai 접근 권한을 요청합니다. PC 앱으로 보내려면 설정에서 받은 `takbon.mcpb`를 Claude 앱 설정 › 확장 프로그램에 끌어다 놓고, 앱 채팅에서 「탁본 봐」라고 입력합니다. 앱 확장은 캡처 폴더를 읽기만 하고 네트워크를 쓰지 않습니다([코드](mcp/server/index.js)).
 - **수신함 폴더로 나눠 넣기**: 크롬 다운로드 위치가 「…수신함」으로 끝나는 폴더이면 탁본 캡처는 `탁본\`에, 그 밖의 다운로드는 `다운로드\`에 나눠 저장합니다. 이 기능을 켜 둔 동안에는 크롬의 모든 다운로드 파일 이름을 탁본이 정합니다.
 
-Claude 앱뿐 아니라 Claude Code와 Cursor 등에서도 캡처를 볼 수 있습니다. 「Claude 연동」을 켜지 않아도 「폴더로 내보내기」로 저장한 캡처를 읽습니다. 설치 방법은 [mcp/README.md](mcp/README.md)에 있습니다.
+Claude 앱뿐 아니라 Claude Code와 Cursor 등에서도 캡처를 볼 수 있습니다. 「Claude 연동」을 켜지 않아도 「폴더로 내보내기」로 저장한 캡처를 읽습니다. 설치 방법은 [mcp/README.md](mcp/README.md#mcp-서버)에 있습니다.
+
+## 프로그램에서 쓰기 (npm)
+
+Node.js 프로그램에서 Playwright로 연 페이지를 찍을 때도 같은 규칙으로 개인정보를 찾아 가릴 수 있습니다. 크롬 확장은 필요하지 않습니다. 쓰는 법과 한계는 [mcp/README.md](mcp/README.md#찾아서-가리고-찍기)에 있습니다.
+
+```js
+import { shoot } from 'takbon';
+const shot = await shoot(page, { target: '#contact', hide: ['phone', 'messenger', 'link'] });
+```
 
 ## 권한
 
@@ -78,6 +87,9 @@ node tests/pii_rules.mjs                          # 개인정보 찾기 규칙
 python3 tests/privacy.py . <결과 폴더>             # 내보내는 길마다 확인 · 가리기(크롬 필요)
 python3 tests/motion.py . <결과 폴더>              # 움직임(크롬 필요)
 python3 tests/mcp.py                              # MCP 서버(Claude 앱 · Claude Code · Cursor)
+node scripts/shot/build.mjs                       # npm 「찾아서 가리고 찍기」의 page.js(확장의 규칙에서 만듭니다)
+node tests/shot_rules.mjs && node tests/shot.mjs  # 「찾아서 가리고 찍기」(Playwright 필요)
+node tests/shot_pack.mjs                          # npm 묶음 · README 예제
 sh scripts/pack.sh                                # 스토어에 올릴 zip
 python3 scripts/pack_mcp.py                       # MCP 서버 묶음(dist/takbon.mcpb)과 server.json
 python3 scripts/site/build.py                     # 소개 페이지(docs/)
@@ -115,7 +127,9 @@ takbon (탁본, “rubbing”) captures a whole web page, a scrolling range, or 
 
 **Optional integrations** (Settings › Integrations, off by default) — Claude: add captures to an open claude.ai chat or send them to the Claude desktop app (asks for claude.ai access when turned on). Inbox sorting: route downloads into subfolders when Chrome's download folder ends in “수신함”.
 
-**Claude Code, Cursor and other AI tools** — An [MCP server](mcp/README.md#english) lets them see the captures you checked and exported to a folder. It reads only takbon's capture folder and uses no network.
+**Claude Code, Cursor and other AI tools** — An [MCP server](mcp/README.md#mcp-server) lets them see the captures you checked and exported to a folder. It reads only takbon's capture folder and uses no network.
+
+**From your own code (npm)** — `shoot()` in the [`takbon` package](mcp/README.md#redacted-screenshots) takes a Playwright page, finds personal data with the same rules, and returns an image with it covered. The extension is not needed.
 
 **Privacy** — See [PRIVACY.md](PRIVACY.md). No analytics, no servers, no accounts.
 
