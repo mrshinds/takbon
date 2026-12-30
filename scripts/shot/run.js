@@ -40,7 +40,7 @@ globalThis.TAKBON_SHOT = (() => {
     const look = () => {
       for (const it of live) {
         if (it.el && !shows(it.el)) { prev.delete(it); continue; }
-        const [ox, oy, sx, sy] = offset(it.d), now = [...it.of.getClientRects()].filter(r => r.width >= 1 && r.height >= 1).map(r => ({ x: r.left * sx + ox + scrollX - it.g[0], y: r.top * sy + oy + scrollY - it.g[1], w: r.width * sx + it.g[0] + it.g[2], h: r.height * sy + it.g[1] + it.g[3] })), was = prev.get(it);
+        const [ox, oy, sx, sy] = offset(it.d), now = [...it.of.getClientRects()].filter(r => r.width >= 1 && r.height >= 1).map(r => { const k = it.h ? Math.max(1, r.height * sy / it.h) : 1, g = it.g.map(v => v * k); return { x: r.left * sx + ox + scrollX - g[0], y: r.top * sy + oy + scrollY - g[1], w: r.width * sx + g[0] + g[2], h: r.height * sy + g[1] + g[3] }; })   /* 찍는 동안 글자가 커지면 여백도 함께 키운다 */ , was = prev.get(it);
         if (was) now.forEach((r, i) => { const q = was[Math.min(i, was.length - 1)]; if (q && (Math.abs(q.x - r.x) > .25 || Math.abs(q.y - r.y) > .25 || Math.abs(q.w - r.w) > .25 || Math.abs(q.h - r.h) > .25)) { const x = Math.min(q.x, r.x), y = Math.min(q.y, r.y); trail.push({ x, y, w: Math.max(q.x + q.w, r.x + r.w) - x, h: Math.max(q.y + q.h, r.y + r.h) - y }); } });
         else if (it.el) trail.push(...now);                                       // 숨어 있던 글이 나타났다
         prev.set(it, now);

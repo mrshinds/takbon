@@ -18,7 +18,7 @@ swap('범위에 걸친 것만', 'if (r.width >= 2 && r.height >= 2 && r.right > 
 swap('가까이 있는 요소', 'r.right * sx + ox > -300 && r.left * sx + ox < W + 300 && r.bottom * sy + oy > -300 && r.top * sy + oy < H + 300', 'r.right * sx + ox > X0 - 2000 && r.left * sx + ox < W + 2000 && r.bottom * sy + oy > Y0 - 2000 && r.top * sy + oy < H + 2000');
 swap('바닥글의 연락처도 가린다', "const company = (type, text, el) => (type === 'email' || (type === 'phone' && !/^\\D*(?:82\\D*)?0?1[016789]/.test(text))) && !!el.closest('footer,[role=\"contentinfo\"],#footer');", 'const company = () => false;');
 swap('바닥글의 이름표도 본다', "const FOOT = 'footer,[role=\"contentinfo\"],#footer';", "const FOOT = ':not(*)';");
-swap('여백 · 그림자까지 덮고, 따라갈 글로 적는다', 'lines.forEach((v, i) => push(type, v, i > 0));', 'const g = glow(el, css, up); if (g.odd) odd[type] = (odd[type] || 0) + 1; if (lines.length) live.push({ of: range, d, g: g.by(lines[0].height) }); lines.forEach((v, i) => push(type, grow(v, g.by(v.height)), i > 0));');
+swap('여백 · 그림자까지 덮고, 따라갈 글로 적는다', 'lines.forEach((v, i) => push(type, v, i > 0));', 'const g = glow(el, css, up); if (g.odd) odd[type] = (odd[type] || 0) + 1; if (lines.length) live.push({ of: range, d, g: g.by(lines[0].height), h: lines[0].height }); lines.forEach((v, i) => push(type, grow(v, g.by(v.height)), i > 0));');
 swap('지금 숨은 글도 따라간다(찍는 사이에 나타날 수 있다)', "        if (!el || !seen(el)) return false;\n        const from", "        if (el && !seen(el)) { const z = T.at(b - 1), r = d.createRange(); r.setStart(p[1], a - p[0]); r.setEnd(z[1], b - z[0]); live.push({ of: r, d, el, g: glow(el, css, up).by(20) }); }\n        if (!el || !seen(el)) return false;\n        const from");
 swap('입력칸도 따라간다', "if (v) { push(type, v, more); marked.set(el, []); } };", "if (v) { live.push({ of: el, d, g: [1, 1, 1, 1] }); push(type, grow(v, [1, 1, 1, 1]), more); marked.set(el, []); } };");
 swap('이름표가 있는 입력칸도 따라간다', "shown(el, el.getBoundingClientRect()); if (r) push(k.t, r);", "shown(el, el.getBoundingClientRect()); if (r) { live.push({ of: el, d, g: [1, 1, 1, 1] }); push(k.t, grow(r, [1, 1, 1, 1])); }");
@@ -98,7 +98,7 @@ ${scan}
   return scanPII;
 })();
 `;
-const extra = readFileSync(join(HERE, 'extra.js'), 'utf8'), run = readFileSync(join(HERE, 'run.js'), 'utf8');
+const extra = readFileSync(join(HERE, 'tlds.js'), 'utf8') + '\n' + readFileSync(join(HERE, 'extra.js'), 'utf8'), run = readFileSync(join(HERE, 'run.js'), 'utf8');
 const all = [HEAD, read('pii.js'), read('label.js'), extra, SCAN, run].map(s => s.trimEnd() + '\n').join('\n');
 if (process.argv.includes('--check')) { let now = ''; try { now = readFileSync(OUT, 'utf8'); } catch { } if (now !== all) { console.error('mcp/shot/page.js가 지금 규칙과 다릅니다. node scripts/shot/build.mjs를 돌리세요'); process.exit(1); } console.log('같음'); }
 else { writeFileSync(OUT, all); console.log('mcp/shot/page.js', all.length); }

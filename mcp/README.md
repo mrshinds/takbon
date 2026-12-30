@@ -57,7 +57,7 @@ Node.js 18 이상과 Playwright의 Chromium에서 동작합니다. Firefox와 We
 |---|---|
 | `phone` | 휴대전화, 유선전화, 대표 번호, 해외 전화번호 |
 | `messenger` | 카카오톡 · 라인 · 텔레그램 · 위챗 · 왓츠앱 등의 이름 뒤에 온 아이디, `@아이디`, 메신저 주소(`t.me/…`, `open.kakao.com/…`) |
-| `link` | 화면에 글로 적힌 웹 주소 |
+| `link` | 화면에 글로 적힌 웹 주소. `https://` 없이 적은 주소(`example.com/…`)도 찾습니다. |
 | `email` | 이메일 |
 | `account` · `card` | 계좌번호, 카드번호 |
 | `rrn` · `passport` · `license` | 주민등록번호, 여권번호, 운전면허번호 |
@@ -84,6 +84,7 @@ Node.js 18 이상과 Playwright의 Chromium에서 동작합니다. Firefox와 We
 - 숫자를 띄우거나 「공일공」처럼 바꿔 적은 휴대전화 번호는 찾지만, 일부러 숨기려고 바꾼 글은 놓칠 수 있습니다.
 - 이름표가 없는 이름과 주소는 찾지 못합니다.
 - 모양이 비슷한 다른 번호를 가릴 때도 있습니다.
+- `https://`도 경로도 없이 `archive.zip`, `main.rs`처럼 적힌 것은 파일 이름으로 보고 가리지 않습니다.
 - `clean: true`는 이 패키지가 읽을 수 있는 글에서 찾은 것을 모두 가렸다는 뜻이고, 개인정보가 전혀 없다는 보증은 아닙니다.
 - 페이지가 다 뜬 뒤에 부르세요. 늦게 뜨는 내용과 스크롤해야 불러오는 그림은 기다리지 않습니다.
 - 찍는 동안 CSS 움직임을 잠시 멈췄다가 다시 이어 줍니다. 한 변이 16,000픽셀을 넘는 범위는 찍지 않습니다.
@@ -216,7 +217,7 @@ Works with Node.js 18 or later and Playwright's Chromium. Firefox and WebKit are
 |---|---|
 | `phone` | Phone numbers: Korean, US and Canadian, and international numbers that start with `+` |
 | `messenger` | IDs after a messenger name (KakaoTalk, LINE, Telegram, WeChat, WhatsApp and others), `@handles`, and messenger URLs such as `t.me/…` |
-| `link` | Web addresses written as text on the page |
+| `link` | Web addresses written as text on the page, with or without `https://` |
 | `email` | Email addresses |
 | `account`, `card` | Bank account and card numbers |
 | `rrn`, `passport`, `license` | Korean resident registration, passport and driver's license numbers |
@@ -243,6 +244,7 @@ The text it found, its position and the original image are never returned. On fa
 - It finds Korean mobile numbers with spaced-out digits or look-alike letters (`O1O`), but can miss text that was changed on purpose to avoid detection.
 - It does not find names and addresses without a label.
 - It sometimes covers other numbers that look similar.
+- Text such as `archive.zip` or `main.rs`, with no `https://` and no path, is treated as a file name and is not covered.
 - `clean: true` means everything it found in readable text is covered. It does not guarantee that no personal data is left.
 - Call it after the page has loaded. It does not wait for late content or images that load on scroll.
 - CSS animations pause during the capture and then continue. Areas over 16,000 pixels on a side are refused.

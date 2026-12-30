@@ -1,6 +1,6 @@
 {
   "name": "takbon",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Redacted screenshots for Playwright: finds phone numbers, messenger IDs, links and other personal data on a page and covers them. Also the MCP server of the takbon Chrome extension. 개인정보를 찾아 가리고 찍기",
   "mcpName": "io.github.mrshinds/takbon",
   "main": "shot/index.js",

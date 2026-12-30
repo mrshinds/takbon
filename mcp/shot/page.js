@@ -337,6 +337,57 @@ globalThis.TAKBON_LABEL = (() => {
   return { of, name, address, value, inline, find, gaps, who: s => { const m = s.match(WHO); return m ? m[1].length : 0; }, auto: AUTO };
 })();
 
+/* 웹 주소의 끝자리(최상위 도메인) 전체. IANA 목록을 옮긴 것이다(2026-12, npm tlds 1.261.0에서 가져옴). 새로 생긴 끝자리는 여기에 더한다 */
+globalThis.TAKBON_TLDS = `aaa aarp abb abbott abbvie abc able abogado abudhabi ac academy accenture accountant accountants aco actor ad ads adult ae aeg aero aetna af afl africa ag agakhan agency
+ai aig airbus airforce airtel akdn al alibaba alipay allfinanz allstate ally alsace alstom am amazon americanexpress americanfamily amex amfam amica amsterdam analytics
+android anquan anz ao aol apartments app apple aq aquarelle ar arab aramco archi army arpa art arte as asda asia associates at athleta attorney au auction audi audible
+audio auspost author auto autos aw aws ax axa az azure ba baby baidu banamex band bank bar barcelona barclaycard barclays barefoot bargains baseball basketball bauhaus
+bayern bb bbc bbt bbva bcg bcn bd be beats beauty beer berlin best bestbuy bet bf bg bh bharti bi bible bid bike bing bingo bio biz bj black blackfriday blockbuster blog
+bloomberg blue bm bms bmw bn bnpparibas bo boats boehringer bofa bom bond boo book booking bosch bostik boston bot boutique box br bradesco bridgestone broadway broker
+brother brussels bs bt build builders business buy buzz bv bw by bz bzh ca cab cafe cal call calvinklein cam camera camp canon capetown capital capitalone car caravan
+cards care career careers cars casa case cash casino cat catering catholic cba cbn cbre cc cd center ceo cern cf cfa cfd cg ch chanel channel charity chase chat cheap
+chintai christmas chrome church ci cipriani circle cisco citadel citi citic city ck cl claims cleaning click clinic clinique clothing cloud club clubmed cm cn co coach
+codes coffee college cologne com commbank community company compare computer comsec condos construction consulting contact contractors cooking cool coop corsica country
+coupon coupons courses cpa cr credit creditcard creditunion cricket crown crs cruise cruises cu cuisinella cv cw cx cy cymru cyou cz dad dance data date dating datsun day
+dclk dds de deal dealer deals degree delivery dell deloitte delta democrat dental dentist desi design dev dhl diamonds diet digital direct directory discount discover
+dish diy dj dk dm dnp do docs doctor dog domains dot download drive dtv dubai dupont durban dvag dvr dz earth eat ec eco edeka edu education ee eg email emerck energy
+engineer engineering enterprises epson equipment er ericsson erni es esq estate et eu eurovision eus events exchange expert exposed express extraspace fage fail fairwinds
+faith family fan fans farm farmers fashion fast fedex feedback ferrari ferrero fi fidelity fido film final finance financial fire firestone firmdale fish fishing fit
+fitness fj fk flickr flights flir florist flowers fly fm fo foo food football ford forex forsale forum foundation fox fr free fresenius frl frogans frontier ftr fujitsu
+fun fund furniture futbol fyi ga gal gallery gallo gallup game games gap garden gay gb gbiz gd gdn ge gea gent genting george gf gg ggee gh gi gift gifts gives giving gl
+glass gle global globo gm gmail gmbh gmo gmx gn godaddy gold goldpoint golf goo goodyear goog google gop got gov gp gq gr grainger graphics gratis green gripe grocery
+group gs gt gu gucci guge guide guitars guru gw gy hair hamburg hangout haus hbo hdfc hdfcbank health healthcare help helsinki here hermes hiphop hisamitsu hitachi hiv hk
+hkt hm hn hockey holdings holiday homedepot homegoods homes homesense honda horse hospital host hosting hot hotels hotmail house how hr hsbc ht hu hughes hyatt hyundai
+ibm icbc ice icu id ie ieee ifm ikano il im imamat imdb immo immobilien in inc industries infiniti info ing ink institute insurance insure int international intuit
+investments io ipiranga iq ir irish is ismaili ist istanbul it itau itv jaguar java jcb je jeep jetzt jewelry jio jll jm jmp jnj jo jobs joburg jot joy jp jpmorgan jprs
+juegos juniper kaufen kddi ke kerryhotels kerryproperties kfh kg kh ki kia kids kim kindle kitchen kiwi km kn koeln komatsu kosher kp kpmg kpn kr krd kred kuokgroup kw ky
+kyoto kz la lacaixa lamborghini lamer land landrover lanxess lasalle lat latino latrobe law lawyer lb lc lds lease leclerc lefrak legal lego lexus lgbt li lidl life
+lifeinsurance lifestyle lighting like lilly limited limo lincoln link live living lk llc llp loan loans locker locus lol london lotte lotto love lpl lplfinancial lr ls lt
+ltd ltda lu lundbeck luxe luxury lv ly ma madrid maif maison makeup man management mango map market marketing markets marriott marshalls mattel mba mc mckinsey md me med
+media meet melbourne meme memorial men menu merckmsd mg mh miami microsoft mil mini mint mit mitsubishi mk ml mlb mls mm mma mn mo mobi mobile moda moe moi mom monash
+money monster mormon mortgage moscow moto motorcycles mov movie mp mq mr ms msd mt mtn mtr mu museum music mv mw mx my mz na nab nagoya name navy nba nc ne nec net
+netbank netflix network neustar new news next nextdirect nexus nf nfl ng ngo nhk ni nico nike nikon ninja nissan nissay nl no nokia norton now nowruz nowtv np nr nra nrw
+ntt nu nyc nz obi observer office okinawa olayan olayangroup ollo om omega one ong onl online ooo open oracle orange org organic origins osaka otsuka ott ovh pa page
+panasonic paris pars partners parts party pay pccw pe pet pf pfizer pg ph pharmacy phd philips phone photo photography photos physio pics pictet pictures pid pin ping
+pink pioneer pizza pk pl place play playstation plumbing plus pm pn pnc pohl poker politie porn post pr praxi press prime pro prod productions prof progressive promo
+properties property protection pru prudential ps pt pub pw pwc py qa qpon quebec quest racing radio re read realestate realtor realty recipes red redumbrella rehab reise
+reisen reit reliance ren rent rentals repair report republican rest restaurant review reviews rexroth rich richardli ricoh ril rio rip ro rocks rodeo rogers room rs rsvp
+ru rugby ruhr run rw rwe ryukyu sa saarland safe safety sakura sale salon samsclub samsung sandvik sandvikcoromant sanofi sap sarl sas save saxo sb sbi sbs sc scb
+schaeffler schmidt scholarships school schule schwarz science scot sd se search seat secure security seek select sener services seven sew sex sexy sfr sg sh shangrila
+sharp shell shia shiksha shoes shop shopping shouji show si silk sina singles site sj sk ski skin sky skype sl sling sm smart smile sn sncf so soccer social softbank
+software sohu solar solutions song sony soy spa space sport spot sr srl ss st stada staples star statebank statefarm stc stcgroup stockholm storage store stream studio
+study style su sucks supplies supply support surf surgery suzuki sv swatch swiss sx sy sydney systems sz tab taipei talk taobao target tatamotors tatar tattoo tax taxi tc
+tci td tdk team tech technology tel temasek tennis teva tf tg th thd theater theatre tiaa tickets tienda tips tires tirol tj tjmaxx tjx tk tkmaxx tl tm tmall tn to today
+tokyo tools top toray toshiba total tours town toyota toys tr trade trading training travel travelers travelersinsurance trust trv tt tube tui tunes tushu tv tvs tw tz ua
+ubank ubs ug uk unicom university uno uol ups us uy uz va vacations vana vanguard vc ve vegas ventures verisign vermögensberater vermögensberatung versicherung vet vg vi
+viajes video vig viking villas vin vip virgin visa vision viva vivo vlaanderen vn vodka volvo vote voting voto voyage vu wales walmart walter wang wanggou watch watches
+weather weatherchannel webcam weber website wed wedding weibo weir wf whoswho wien wiki williamhill win windows wine winners wme wolterskluwer woodside work works world
+wow ws wtc wtf xbox xerox xihuan xin xxx xyz yachts yahoo yamaxun yandex ye yodobashi yoga yokohama you youtube yt yun za zappos zara zero zip zm zone zuerich zw ελ ευ бг
+бел дети ею католик ком мкд мон москва онлайн орг рус рф сайт срб укр қаз հայ ישראל קום ابوظبي ارامكو الاردن البحرين الجزائر السعودية العليان المغرب امارات ایران بارت
+بازار بيتك بھارت تونس سودان سورية شبكة عراق عرب عمان فلسطين قطر كاثوليك كوم مصر مليسيا موريتانيا موقع همراه پاکستان ڀارت कॉम नेट भारत भारतम् भारोत संगठन বাংলা ভারত ভাৰত
+ਭਾਰਤ ભારત ଭାରତ இந்தியா இலங்கை சிங்கப்பூர் భారత్ ಭಾರತ ഭാരതം ලංකා คอม ไทย ລາວ გე みんな アマゾン クラウド グーグル コム ストア セール ファッション ポイント 世界 中信 中国 中國 中文网 亚马逊 企业 佛山 信息 健康 八卦 公司 公益 台湾 台灣 商城
+商店 商标 嘉里 嘉里大酒店 在线 大拿 天主教 娱乐 家電 广东 微博 慈善 我爱你 手机 招聘 政务 政府 新加坡 新闻 时尚 書籍 机构 淡马锡 游戏 澳門 点看 移动 组织机构 网址 网店 网站 网络 联通 谷歌 购物 通販 集团 電訊盈科 飞利浦 食品 餐厅 香格里拉 香港 닷넷 닷컴 삼성 한국`;
+
 /* 서버용 「찾아서 가리고 찍기」에만 있는 찾기 규칙: 메신저 아이디 · 웹 주소 · 대표 번호 · 더 찾을 낱말.
  * 확장의 규칙(pii.js · label.js)은 그대로 두고 그 위에 얹는다. 찾은 글자는 밖으로 내보내지 않고 종류와 자리만 준다 */
 (() => {
@@ -369,10 +420,24 @@ globalThis.TAKBON_LABEL = (() => {
   /* @아이디: 이메일의 뒷부분, 패키지 이름(@org/name), 코드의 표시(@media · @param)는 뺀다 */
   const HANDLE = /(?<![A-Za-z0-9._%+\-/@])@(?!(?:media|import|font-face|keyframes|supports|charset|layer|property|container|page|namespace|apply|tailwind|include|mixin|extend|param|params|return|returns|throws|type|typedef|override|deprecated|author|since|see|link|example|default|private|public|component|injectable|input|output|autowired|test|before|after|everyone|here|channel|todo)\b)[A-Za-z0-9_][A-Za-z0-9._]{3,31}(?![A-Za-z0-9_-]*[/@])/gi;
 
-  /* ---------- 웹 주소 ---------- */
-  const TLD = 'com|net|org|edu|gov|int|biz|info|name|pro|mobi|asia|app|dev|page|link|click|live|life|news|blog|site|website|online|store|shop|mall|market|club|vip|win|bet|fun|game|games|top|xyz|icu|cyou|sbs|cfd|bond|lol|pics|quest|rest|monster|space|tech|cloud|digital|network|support|help|services|service|company|group|team|agency|center|world|today|run|work|works|zone|plus|one|email|chat|social|finance|loan|loans|credit|money|cash|trade|trading|exchange|fund|capital|bank|insure|art|design|studio|media|video|tv|fm|kr|jp|cn|hk|tw|sg|my|th|vn|ph|id|in|pk|bd|lk|kh|la|mm|mn|kz|uz|ru|su|ua|by|pl|cz|sk|hu|ro|bg|rs|hr|si|gr|tr|il|ae|sa|qa|ir|eg|ma|ng|ke|za|gh|de|fr|es|it|pt|nl|be|lu|ch|at|se|no|dk|fi|is|ie|uk|eu|us|ca|mx|br|ar|cl|pe|ve|au|nz|io|ai|co|me|cc|gg|ly|to|im|ws|gl|ink|ee|lt|lv|st|sx|pw|tk|ml|ga|cf|gq|nu|vc|ac|re|xn--[a-z0-9-]{2,40}|한국|닷컴|닷넷';
-  const DOT = '(?:\\.|\\[\\.\\]|\\(\\.\\)|。)', HOST = '[A-Za-z0-9가-힣](?:[A-Za-z0-9가-힣-]{0,61}[A-Za-z0-9가-힣])?';
-  const LINK = new RegExp(`(?<![A-Za-z0-9])(?:h(?:tt|xx)ps?|ftp):\\/\\/${END}+|(?<![A-Za-z0-9@._-])www\\.${END}{3,}|(?<![A-Za-z0-9@._가-힣/\\\\-])(?:${HOST}${DOT}){1,6}(?:${TLD})(?![A-Za-z0-9-]|\\.[A-Za-z])(?::\\d{2,5})?(?:[\\/?#]${END}*)?`, 'gi');
+  /* ---------- 웹 주소 ----------
+   * 끝자리는 전체 목록(tlds.js)으로 본다. 뒤에 「/」가 이어지면 모두 주소로 보고, 이름만 있을 때는 파일 이름 · 코드와 헷갈리는 것을 뺀다 */
+  const COMMON = new Set(list('com|net|org|edu|gov|int|biz|info|name|pro|mobi|asia|app|dev|page|link|click|live|life|news|blog|site|website|online|store|shop|mall|market|club|vip|win|bet|fun|game|games|top|xyz|icu|cyou|sbs|cfd|bond|lol|pics|quest|rest|monster|space|tech|cloud|digital|network|support|help|services|service|company|group|team|agency|center|world|today|run|work|works|zone|plus|one|email|chat|social|finance|loan|loans|credit|money|cash|trade|trading|exchange|fund|capital|bank|insure|art|design|studio|media|video|tv|fm|kr|jp|cn|hk|tw|sg|my|th|vn|ph|id|in|pk|bd|lk|kh|la|mm|mn|kz|uz|ru|su|ua|by|cz|sk|hu|ro|bg|hr|si|gr|tr|il|ae|sa|qa|ir|eg|ma|ng|ke|za|gh|de|fr|es|it|pt|nl|be|lu|ch|at|se|no|dk|fi|is|ie|uk|eu|us|ca|mx|br|ar|cl|pe|ve|au|nz|io|ai|co|me|cc|gg|ly|to|im|ws|gl|gle|google|ink|ee|lt|lv|st|sx|pw|tk|ml|ga|cf|gq|nu|vc|ac|re|한국|닷컴|닷넷'));
+  const FILES = new Set(list('md|py|rs|sh|pl|ps|zip|mov|so|java|cab|map|tf|ms|do|sc|삼성'));      // 파일 이름 끝자리이거나 흔한 낱말
+  const CODE = /^(?:window|document|this|self|console|math|array|object|event|node|process|module|exports|req|res|request|response|props|state|data|obj|args|item|el|fs|path|os|np|pd|std|app|user|config|string|date|map|list|\$)\./i;
+  const TLDS = globalThis.TAKBON_TLDS.split(/\s+/), re = l => l.map(x => x.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')).join('|');
+  const ASCII = re(TLDS.filter(x => /^[a-z]+$/.test(x))) + '|xn--[a-z0-9-]{2,59}|mall|service', OTHER = re(TLDS.filter(x => /[^\x00-\x7f]/.test(x)));
+  const DOT = '(?:\\.|\\[\\.\\]|\\(\\.\\)|。)', L = '\\p{L}\\p{M}\\p{N}', HOST = `[${L}](?:[${L}-]{0,61}[${L}])?`;
+  const JOSA = '(?:에서|에는|에|으로|로|은|는|이|가|을|를|의|도|과|와|입니다|이에요|예요)(?![가-힣])';           // 「가나다.한국에서」
+  const LINK = new RegExp(`(?<![A-Za-z0-9])(?:h(?:tt|xx)ps?|ftp):\\/\\/${END}+|(?<![A-Za-z0-9@._-])www\\.${END}{3,}|(?<![${L}@._\\/\\\\-])(?:${HOST}${DOT}){1,6}(?:(${ASCII})(?![A-Za-z0-9-]|\\.[A-Za-z])|(${OTHER})(?!-|(?!${JOSA})[${L}]))((?::\\d{2,5})?(?:[\\/?#]${END}*)?)`, 'giu');
+  /** 「https://」 없이 적힌 이름이 웹 주소로 보이는가. more = 뒤에 이어진 포트 · 경로 */
+  function hostOk(all, tld, more, next) {
+    const t = tld.toLowerCase(), name = all.slice(0, all.length - more.length - tld.length);
+    if (/[/:]/.test(more) && /\p{L}/u.test(name)) return true;
+    if (COMMON.has(t) || t.startsWith('xn--')) return true;
+    if (FILES.has(t) || next === '(' || CODE.test(all) || !/\p{L}/u.test(name)) return false;
+    return !/^[A-Z][a-z]/.test(tld);                                                                  // 「끝.Next」처럼 띄지 않은 문장
+  }
   const TAIL = /[.,;:!?'’)\]}…·]+$/;
   const NOT_LINK = /^(?:e\.g|i\.e|a\.m|p\.m|no|vs)\b\.?|^\d+(?:\.\d+)*$/i;
 
@@ -415,7 +480,7 @@ globalThis.TAKBON_LABEL = (() => {
       if (ok) put('messenger', a, a + id.length); else APP.lastIndex = a;         // 아이디가 아니면 그 말부터 다시 본다
     });
     all(HANDLE, s, m => { const v = m[0].replace(/[.]+$/, ''); if (/[A-Za-z]/.test(v) && !/\.(?:com|net|org|kr|png|jpg)$/i.test(v)) put('messenger', m.index, m.index + v.length); });
-    all(LINK, s, m => { if (!NOT_LINK.test(m[0])) put('link', m.index, m.index + m[0].length - cut(m[0])); });
+    if (/[.。]|:\/\//.test(s)) all(LINK, s, m => { const tld = m[1] || m[2]; if (!NOT_LINK.test(m[0]) && (!tld || hostOk(m[0], tld, m[3], s[m.index + m[0].length]))) put('link', m.index, m.index + m[0].length - cut(m[0])); });
     all(LOOSE, s, m => { if ((m[0].match(/\d/g) || []).length >= 4 || /[영공일]/.test(m[0])) put('phone', m.index, m.index + m[0].length); });
     all(TOLL, s, m => {
       if (m[0].startsWith('1') && ((m[1] === '' || m[1] === ' ') ? !CALL.test(s.slice(Math.max(0, m.index - 24), m.index)) : /^\s?(?:년|원|만|억|명|개|px)/.test(s.slice(m.index + m[0].length)))) return;
@@ -559,7 +624,7 @@ globalThis.TAKBON_SCAN = (() => {
           if (!l) { lines.push(v); continue; }
           l.left = Math.min(l.left, v.left); l.top = Math.min(l.top, v.top); l.right = Math.max(l.right, v.right); l.bottom = Math.max(l.bottom, v.bottom); l.width = l.right - l.left; l.height = l.bottom - l.top;
         }
-        const g = glow(el, css, up); if (g.odd) odd[type] = (odd[type] || 0) + 1; if (lines.length) live.push({ of: range, d, g: g.by(lines[0].height) }); lines.forEach((v, i) => push(type, grow(v, g.by(v.height)), i > 0));
+        const g = glow(el, css, up); if (g.odd) odd[type] = (odd[type] || 0) + 1; if (lines.length) live.push({ of: range, d, g: g.by(lines[0].height), h: lines[0].height }); lines.forEach((v, i) => push(type, grow(v, g.by(v.height)), i > 0));
         return true;
       }
       function block(box) {
@@ -857,7 +922,7 @@ globalThis.TAKBON_SHOT = (() => {
     const look = () => {
       for (const it of live) {
         if (it.el && !shows(it.el)) { prev.delete(it); continue; }
-        const [ox, oy, sx, sy] = offset(it.d), now = [...it.of.getClientRects()].filter(r => r.width >= 1 && r.height >= 1).map(r => ({ x: r.left * sx + ox + scrollX - it.g[0], y: r.top * sy + oy + scrollY - it.g[1], w: r.width * sx + it.g[0] + it.g[2], h: r.height * sy + it.g[1] + it.g[3] })), was = prev.get(it);
+        const [ox, oy, sx, sy] = offset(it.d), now = [...it.of.getClientRects()].filter(r => r.width >= 1 && r.height >= 1).map(r => { const k = it.h ? Math.max(1, r.height * sy / it.h) : 1, g = it.g.map(v => v * k); return { x: r.left * sx + ox + scrollX - g[0], y: r.top * sy + oy + scrollY - g[1], w: r.width * sx + g[0] + g[2], h: r.height * sy + g[1] + g[3] }; })   /* 찍는 동안 글자가 커지면 여백도 함께 키운다 */ , was = prev.get(it);
         if (was) now.forEach((r, i) => { const q = was[Math.min(i, was.length - 1)]; if (q && (Math.abs(q.x - r.x) > .25 || Math.abs(q.y - r.y) > .25 || Math.abs(q.w - r.w) > .25 || Math.abs(q.h - r.h) > .25)) { const x = Math.min(q.x, r.x), y = Math.min(q.y, r.y); trail.push({ x, y, w: Math.max(q.x + q.w, r.x + r.w) - x, h: Math.max(q.y + q.h, r.y + r.h) - y }); } });
         else if (it.el) trail.push(...now);                                       // 숨어 있던 글이 나타났다
         prev.set(it, now);

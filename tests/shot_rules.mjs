@@ -1,7 +1,7 @@
 /* 서버용 찾기 규칙 시험: 메신저 아이디 · 웹 주소 · 대표 번호 · 낱말(scripts/shot/extra.js). 사용: node tests/shot_rules.mjs
  * 값은 모두 지어낸 것이다 */
 import '../pii.js'; import '../label.js';
-const B = globalThis.TAKBON_PII; await import('../scripts/shot/extra.js');
+const B = globalThis.TAKBON_PII; await import('../scripts/shot/tlds.js'); await import('../scripts/shot/extra.js');
 const P = globalThis.TAKBON_PII, L = globalThis.TAKBON_LABEL; let n = 0, bad = 0;
 const ok = (c, ...m) => { n++; if (!c) { bad++; console.log('실패', ...m); } };
 const got = (s, only) => P.find(s, only ? P.TYPES.filter(t => !only.includes(t)) : []).sort((a, b) => a[1] - b[1]).map(([t, a, b]) => t + ':' + s.slice(a, b)).join(' | ');
@@ -19,6 +19,12 @@ for (const [s, u] of [['https://example.com', 0], ['http://example.com:8080/a?b=
 is('https://example.com/?tel=010-1234-5678&a=1', 'link:https://example.com/?tel=010-1234-5678&a=1', ['link']);
 ok(!/example|tel=|&a=1/.test('https://example.com/?tel=010-1234-5678&a=1'.split('').filter((c, i) => !P.find('https://example.com/?tel=010-1234-5678&a=1').some(([, a, b]) => i >= a && i < b)).join('')), '주소 속 전화번호: 주소 전체가 덮이지 않음');
 for (const s of ['node.js', 'index.html', 'README.md', 'main.py 실행', 'app.min.js', 'v1.2.3', '3.14', '1.5.0', '2026.12.26', 'e.g. this', 'i.e. that', 'a.m. 10시', 'photo.jpg', 'report.pdf', 'Mr.Kim', 'U.S.A', '10.5kg', '끝.그리고', 'abc@naver.com', 'data.frame', 'config.yaml', 'end.Next', '원.달러']) is(s, '', ['link']);
+
+/* 1.4.1 끝자리 전체: 경로가 있으면 모두, 이름만 있으면 파일 이름 · 코드와 헷갈리는 것만 뺀다 */
+{ const T = globalThis.TAKBON_TLDS.split(/\s+/), skip = P.TYPES.filter(t => t !== 'link'), whole = s => { const r = P.find(s, skip); return r.length === 1 && r[0][1] === 0 && r[0][2] === s.length; }; ok(T.length > 1200 && T.includes('gle'), '끝자리 목록', T.length);
+  const a = T.filter(t => !whole(`hanji-shop.${t}/abc`)), b = T.filter(t => !whole(`hanji-shop.${t}`)); ok(!a.length, '경로가 있는 주소를 놓친 끝자리', a.join(' ')); ok(b.sort().join() === 'cab,do,java,map,md,mov,ms,pl,ps,py,rs,sc,sh,so,tf,zip,삼성', '이름만 있는 주소를 놓친 끝자리', b.join(' ')); }
+for (const [s, u] of [['goo.gle/abcd', 0], ['forms.gle/AbC123', 0], ['자세히: goo.gle/abcd 외 링크 5개', 'goo.gle/abcd'], ['goo.gle/abcd에서', 'goo.gle/abcd에서'], ['about.google', 0], ['blog.google/products', 0], ['GOO.GLE/ABCD', 0], ['hanji.photography', 0], ['пример.рф', 0], ['例え.みんな/a', 0], ['münchen.de', 0], ['가나다.한국에서 만나요', '가나다.한국'], ['goo[.]gle/abcd', 0], ['shop.hanji.map/a', 0], ['hanji.zip/get', 0], ['hanji.gle:8080', 0]]) is(s, 'link:' + (u || s), ['link']);
+for (const s of ['window.open("a")', 'array.map(x)', 'document.open', 'items.map(f)', 'archive.zip', 'main.rs', 'run.sh', 'libfoo.so', 'intro.mov', 'Main.java', 'notes.md 파일', '문장.삼성전자는', '끝났다.한국어로', '3.kg', '1.0.build', '10.km/h', 'Hello.World', '완료.Play', 'self.date', '그렇다.이제', 'a.b.c', 'foo.bar(1)']) is(s, s === 'Hello.World' ? 'link:Hello.World' : '', ['link']);
 
 /* N9 대표 번호 */
 for (const s of ['1588-1234', '1800-9999', '1661.2345', '080-123-4567', '080 123 4567']) is(s, 'phone:' + s);

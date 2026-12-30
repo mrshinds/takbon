@@ -30,10 +30,24 @@
   /* @아이디: 이메일의 뒷부분, 패키지 이름(@org/name), 코드의 표시(@media · @param)는 뺀다 */
   const HANDLE = /(?<![A-Za-z0-9._%+\-/@])@(?!(?:media|import|font-face|keyframes|supports|charset|layer|property|container|page|namespace|apply|tailwind|include|mixin|extend|param|params|return|returns|throws|type|typedef|override|deprecated|author|since|see|link|example|default|private|public|component|injectable|input|output|autowired|test|before|after|everyone|here|channel|todo)\b)[A-Za-z0-9_][A-Za-z0-9._]{3,31}(?![A-Za-z0-9_-]*[/@])/gi;
 
-  /* ---------- 웹 주소 ---------- */
-  const TLD = 'com|net|org|edu|gov|int|biz|info|name|pro|mobi|asia|app|dev|page|link|click|live|life|news|blog|site|website|online|store|shop|mall|market|club|vip|win|bet|fun|game|games|top|xyz|icu|cyou|sbs|cfd|bond|lol|pics|quest|rest|monster|space|tech|cloud|digital|network|support|help|services|service|company|group|team|agency|center|world|today|run|work|works|zone|plus|one|email|chat|social|finance|loan|loans|credit|money|cash|trade|trading|exchange|fund|capital|bank|insure|art|design|studio|media|video|tv|fm|kr|jp|cn|hk|tw|sg|my|th|vn|ph|id|in|pk|bd|lk|kh|la|mm|mn|kz|uz|ru|su|ua|by|pl|cz|sk|hu|ro|bg|rs|hr|si|gr|tr|il|ae|sa|qa|ir|eg|ma|ng|ke|za|gh|de|fr|es|it|pt|nl|be|lu|ch|at|se|no|dk|fi|is|ie|uk|eu|us|ca|mx|br|ar|cl|pe|ve|au|nz|io|ai|co|me|cc|gg|ly|to|im|ws|gl|ink|ee|lt|lv|st|sx|pw|tk|ml|ga|cf|gq|nu|vc|ac|re|xn--[a-z0-9-]{2,40}|한국|닷컴|닷넷';
-  const DOT = '(?:\\.|\\[\\.\\]|\\(\\.\\)|。)', HOST = '[A-Za-z0-9가-힣](?:[A-Za-z0-9가-힣-]{0,61}[A-Za-z0-9가-힣])?';
-  const LINK = new RegExp(`(?<![A-Za-z0-9])(?:h(?:tt|xx)ps?|ftp):\\/\\/${END}+|(?<![A-Za-z0-9@._-])www\\.${END}{3,}|(?<![A-Za-z0-9@._가-힣/\\\\-])(?:${HOST}${DOT}){1,6}(?:${TLD})(?![A-Za-z0-9-]|\\.[A-Za-z])(?::\\d{2,5})?(?:[\\/?#]${END}*)?`, 'gi');
+  /* ---------- 웹 주소 ----------
+   * 끝자리는 전체 목록(tlds.js)으로 본다. 뒤에 「/」가 이어지면 모두 주소로 보고, 이름만 있을 때는 파일 이름 · 코드와 헷갈리는 것을 뺀다 */
+  const COMMON = new Set(list('com|net|org|edu|gov|int|biz|info|name|pro|mobi|asia|app|dev|page|link|click|live|life|news|blog|site|website|online|store|shop|mall|market|club|vip|win|bet|fun|game|games|top|xyz|icu|cyou|sbs|cfd|bond|lol|pics|quest|rest|monster|space|tech|cloud|digital|network|support|help|services|service|company|group|team|agency|center|world|today|run|work|works|zone|plus|one|email|chat|social|finance|loan|loans|credit|money|cash|trade|trading|exchange|fund|capital|bank|insure|art|design|studio|media|video|tv|fm|kr|jp|cn|hk|tw|sg|my|th|vn|ph|id|in|pk|bd|lk|kh|la|mm|mn|kz|uz|ru|su|ua|by|cz|sk|hu|ro|bg|hr|si|gr|tr|il|ae|sa|qa|ir|eg|ma|ng|ke|za|gh|de|fr|es|it|pt|nl|be|lu|ch|at|se|no|dk|fi|is|ie|uk|eu|us|ca|mx|br|ar|cl|pe|ve|au|nz|io|ai|co|me|cc|gg|ly|to|im|ws|gl|gle|google|ink|ee|lt|lv|st|sx|pw|tk|ml|ga|cf|gq|nu|vc|ac|re|한국|닷컴|닷넷'));
+  const FILES = new Set(list('md|py|rs|sh|pl|ps|zip|mov|so|java|cab|map|tf|ms|do|sc|삼성'));      // 파일 이름 끝자리이거나 흔한 낱말
+  const CODE = /^(?:window|document|this|self|console|math|array|object|event|node|process|module|exports|req|res|request|response|props|state|data|obj|args|item|el|fs|path|os|np|pd|std|app|user|config|string|date|map|list|\$)\./i;
+  const TLDS = globalThis.TAKBON_TLDS.split(/\s+/), re = l => l.map(x => x.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')).join('|');
+  const ASCII = re(TLDS.filter(x => /^[a-z]+$/.test(x))) + '|xn--[a-z0-9-]{2,59}|mall|service', OTHER = re(TLDS.filter(x => /[^\x00-\x7f]/.test(x)));
+  const DOT = '(?:\\.|\\[\\.\\]|\\(\\.\\)|。)', L = '\\p{L}\\p{M}\\p{N}', HOST = `[${L}](?:[${L}-]{0,61}[${L}])?`;
+  const JOSA = '(?:에서|에는|에|으로|로|은|는|이|가|을|를|의|도|과|와|입니다|이에요|예요)(?![가-힣])';           // 「가나다.한국에서」
+  const LINK = new RegExp(`(?<![A-Za-z0-9])(?:h(?:tt|xx)ps?|ftp):\\/\\/${END}+|(?<![A-Za-z0-9@._-])www\\.${END}{3,}|(?<![${L}@._\\/\\\\-])(?:${HOST}${DOT}){1,6}(?:(${ASCII})(?![A-Za-z0-9-]|\\.[A-Za-z])|(${OTHER})(?!-|(?!${JOSA})[${L}]))((?::\\d{2,5})?(?:[\\/?#]${END}*)?)`, 'giu');
+  /** 「https://」 없이 적힌 이름이 웹 주소로 보이는가. more = 뒤에 이어진 포트 · 경로 */
+  function hostOk(all, tld, more, next) {
+    const t = tld.toLowerCase(), name = all.slice(0, all.length - more.length - tld.length);
+    if (/[/:]/.test(more) && /\p{L}/u.test(name)) return true;
+    if (COMMON.has(t) || t.startsWith('xn--')) return true;
+    if (FILES.has(t) || next === '(' || CODE.test(all) || !/\p{L}/u.test(name)) return false;
+    return !/^[A-Z][a-z]/.test(tld);                                                                  // 「끝.Next」처럼 띄지 않은 문장
+  }
   const TAIL = /[.,;:!?'’)\]}…·]+$/;
   const NOT_LINK = /^(?:e\.g|i\.e|a\.m|p\.m|no|vs)\b\.?|^\d+(?:\.\d+)*$/i;
 
@@ -76,7 +90,7 @@
       if (ok) put('messenger', a, a + id.length); else APP.lastIndex = a;         // 아이디가 아니면 그 말부터 다시 본다
     });
     all(HANDLE, s, m => { const v = m[0].replace(/[.]+$/, ''); if (/[A-Za-z]/.test(v) && !/\.(?:com|net|org|kr|png|jpg)$/i.test(v)) put('messenger', m.index, m.index + v.length); });
-    all(LINK, s, m => { if (!NOT_LINK.test(m[0])) put('link', m.index, m.index + m[0].length - cut(m[0])); });
+    if (/[.。]|:\/\//.test(s)) all(LINK, s, m => { const tld = m[1] || m[2]; if (!NOT_LINK.test(m[0]) && (!tld || hostOk(m[0], tld, m[3], s[m.index + m[0].length]))) put('link', m.index, m.index + m[0].length - cut(m[0])); });
     all(LOOSE, s, m => { if ((m[0].match(/\d/g) || []).length >= 4 || /[영공일]/.test(m[0])) put('phone', m.index, m.index + m[0].length); });
     all(TOLL, s, m => {
       if (m[0].startsWith('1') && ((m[1] === '' || m[1] === ' ') ? !CALL.test(s.slice(Math.max(0, m.index - 24), m.index)) : /^\s?(?:년|원|만|억|명|개|px)/.test(s.slice(m.index + m[0].length)))) return;
