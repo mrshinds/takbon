@@ -1,0 +1,14 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>글자색이 다른 입력칸</title>
+<!-- 3.5.1: data-y = 찾아야 하는 칸, data-n = 찾으면 안 되는 칸. 값은 모두 지어낸 것이다. 글자색을 정하지 않은 칸이 가장 흔한 검은 글자다 -->
+<style>body{margin:0;font:16px/1.8 sans-serif;background:#fff}main{max-width:860px;margin:0 auto;padding:24px}input,textarea,select{font:16px sans-serif;width:200px}textarea{height:40px}.s{width:60px}</style><main>
+<h1>주문자 정보</h1>
+<p><input data-y="phone" value="010-3333-4444"> <input data-y="email" type="email" value="garam@example.com"> <input data-y="phone" type="tel" value="02-345-6789"></p>
+<p><textarea data-y="phone">연락은 010-7777-8888로 주세요</textarea> <select data-y="phone"><option>010-5555-6666</option></select></p>
+<p><input data-y="phone" class="s" value="010"> - <input data-y="phone" class="s" value="1234"> - <input data-y="phone" class="s" value="9876"></p>
+<p><label>받는 분 <input data-y="name" value="한가람"></label></p><p><label>배송지 <input data-y="address" value="서울시 가람구 한지로 12, 101동 202호"></label></p><p><label>생년월일 <input data-y="birth" type="date" value="1987-03-12"></label></p>
+<h2>다른 글자색</h2>
+<p><input data-y="phone" style="color:#f00" value="010-1000-0001"> <input data-y="phone" style="color:#ff0" value="010-1000-0002"> <input data-y="phone" style="color:rgb(10,20,0)" value="010-1000-0003"></p>
+<p><input data-y="phone" style="color:rgba(0,0,0,.4)" value="010-1000-0004"> <input data-y="phone" style="color:color(srgb 0 0 0)" value="010-1000-0005"> <input data-y="phone" style="color:transparent;-webkit-text-fill-color:#000" value="010-1000-0006"></p>
+<h2>글자가 투명한 칸</h2>
+<p><input data-n style="color:transparent" value="010-2000-0001"> <input data-n style="-webkit-text-fill-color:transparent" value="010-2000-0002"> <input data-n style="color:color(srgb 0 0 0 / 0)" value="010-2000-0003"></p>
+</main></html>

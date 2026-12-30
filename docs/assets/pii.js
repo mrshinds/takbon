@@ -149,7 +149,7 @@ globalThis.TAKBON_PII = (() => {
   let WORDS = null;
   const wordRe = w => {
     const s = w.normalize('NFC').replace(/\s+/g, ' ').trim(); if ([...s].length < 2) return '';
-    const esc = c => c === ' ' ? '\\s*' : c.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&'), loose = (s.match(/[가-힣]/g) || []).length >= 4;
+    const esc = c => c === ' ' ? '\\s*' : c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), loose = (s.match(/[가-힣]/g) || []).length >= 4;
     const body = [...s].map((c, i, a) => esc(c) + (loose && /[가-힣]/.test(c) && /[가-힣]/.test(a[i + 1] || '') ? '\\s?' : '')).join('');
     return (/^[A-Za-z0-9]/.test(s) ? '(?<![A-Za-z0-9])' : '') + body + (/[A-Za-z0-9]$/.test(s) ? '(?![A-Za-z0-9])' : '');
   };
@@ -174,8 +174,16 @@ globalThis.TAKBON_PII = (() => {
       }
     }
     if (at) for (const r of out) { r[2] = at[r[2] - 1] + 1; r[1] = at[r[1]]; }
-    if (WORDS) { WORDS.lastIndex = 0; let m; while ((m = WORDS.exec(raw))) { const a = m.index, b = a + m[0].length; if (!out.some(r => a < r[2] && b > r[1])) out.push(['word', a, b]); } }   // 다른 규칙이 찾은 자리와 겹치면 그쪽을 따른다
-    return skip && skip.length ? out.filter(r => !skip.includes(r[0])) : out;   // 뺀 종류도 먼저 찾아 두어야 다른 종류로 잘못 잡히지 않는다
+    const kept = skip && skip.length ? out.filter(r => !skip.includes(r[0])) : out;   // 뺀 종류도 먼저 찾아 두어야 다른 종류로 잘못 잡히지 않는다
+    if (WORDS && !(skip || []).includes('word')) {                           // 내 단어: 다른 종류와 겹친 부분은 그쪽을 따르고, 나머지를 가린다
+      WORDS.lastIndex = 0; let m; const own = [];
+      while ((m = WORDS.exec(raw))) {
+        let left = [[m.index, m.index + m[0].length]]; for (const [, a, b] of kept) left = left.flatMap(([x, y]) => a >= y || b <= x ? [[x, y]] : [[x, a], [b, y]].filter(r => r[1] > r[0]));
+        for (const [x, y] of left) if (left.length === 1 && y - x === m[0].length || /[\p{L}\p{N}]/u.test(raw.slice(x, y))) own.push(['word', x, y]);
+      }
+      kept.push(...own);
+    }
+    return kept;
   }
   const dots = s => s.replace(/[A-Za-z0-9０-９]/g, '•');
   const KEYS = /([?&#](?:token|access_token|id_token|refresh_token|key|api_key|apikey|secret|password|passwd|pw|auth|session|sessionid|sig|signature|code)=)[^&#\s]+/gi;

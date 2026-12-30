@@ -1,0 +1,8 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>크기를 바꾼 삽입 화면</title>
+<!-- 3.5.1: 자홍 글자는 모두 가려져야 한다. 값은 모두 지어낸 것이다 -->
+<style>body{margin:0;font:16px/1.8 sans-serif;background:#fff}main{max-width:900px;margin:0 auto;padding:24px}iframe{border:3px solid #999;padding:7px}</style><main>
+<p>그대로</p><iframe id="a" width="300" height="70" srcdoc="<p style='color:#f0f'>010-1234-5678</p>"></iframe>
+<p>확대(zoom)</p><div style="zoom:1.5"><iframe id="b" width="300" height="70" srcdoc="<p style='color:#f0f'>010-1234-5678</p>"></iframe></div>
+<p>축소(scale)</p><iframe id="c" width="500" height="90" style="transform:scale(.6);transform-origin:0 0" srcdoc="<p style='color:#f0f;margin-left:200px'>010-1234-5678</p>"></iframe>
+<p>확대 속의 확대</p><iframe id="d" width="500" height="160" style="transform:scale(1.3);transform-origin:0 0" srcdoc="<iframe style='zoom:1.4;margin:11px' srcdoc='<p style=color:#f0f>010-1234-5678</p>'></iframe>"></iframe>
+</main></html>

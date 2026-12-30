@@ -2,15 +2,6 @@
  * 크롬 확장 탁본의 찾기 규칙(pii.js · label.js · content.js)에 서버용 규칙을 얹은 것으로, 찍을 페이지 쪽에서 돈다. 네트워크를 쓰지 않는다 */
 'use strict';
 globalThis.TAKBON_CLOSED = new WeakMap();
-/** 삽입 화면의 안쪽 좌표를 바깥 좌표로 옮기는 값 [왼, 위, 가로 배율, 세로 배율]. 돌리거나 비튼 것이면 null */
-globalThis.TAKBON_FRAME = f => {
-  const view = f.ownerDocument.defaultView, c = view.getComputedStyle(f), r = f.getBoundingClientRect(), w = f.contentWindow;
-  for (let n = f; n; n = n.parentElement || (n.getRootNode().host || null)) { const q = view.getComputedStyle(n), m = q.transform === 'none' ? null : new DOMMatrixReadOnly(q.transform); if (m && (!m.is2D || Math.abs(m.b) > 1e-4 || Math.abs(m.c) > 1e-4 || m.a <= 0 || m.d <= 0) || (q.rotate && q.rotate !== 'none')) return null; }
-  if (!f.offsetWidth || !f.offsetHeight || !w || !w.innerWidth || !w.innerHeight) return [r.left, r.top, 1, 1];
-  const px = v => parseFloat(v) || 0, kx = r.width / f.offsetWidth, ky = r.height / f.offsetHeight, l = f.clientLeft + px(c.paddingLeft), t = f.clientTop + px(c.paddingTop);
-  const near1 = v => Math.abs(v - 1) < .02 ? 1 : v, sx = near1((f.clientWidth - px(c.paddingLeft) - px(c.paddingRight)) * kx / w.innerWidth), sy = near1((f.clientHeight - px(c.paddingTop) - px(c.paddingBottom)) * ky / w.innerHeight);
-  return [r.left + l * kx, r.top + t * ky, sx, sy];
-};
 
 /* 개인정보로 보이는 글자 찾기 — 규칙 한 벌.
  * 캡처하는 페이지(content.js)와 확장 화면(claude.js · editor.js)이 같은 규칙을 쓰게 전역에 둔다.
@@ -163,7 +154,7 @@ globalThis.TAKBON_PII = (() => {
   let WORDS = null;
   const wordRe = w => {
     const s = w.normalize('NFC').replace(/\s+/g, ' ').trim(); if ([...s].length < 2) return '';
-    const esc = c => c === ' ' ? '\\s*' : c.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&'), loose = (s.match(/[가-힣]/g) || []).length >= 4;
+    const esc = c => c === ' ' ? '\\s*' : c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), loose = (s.match(/[가-힣]/g) || []).length >= 4;
     const body = [...s].map((c, i, a) => esc(c) + (loose && /[가-힣]/.test(c) && /[가-힣]/.test(a[i + 1] || '') ? '\\s?' : '')).join('');
     return (/^[A-Za-z0-9]/.test(s) ? '(?<![A-Za-z0-9])' : '') + body + (/[A-Za-z0-9]$/.test(s) ? '(?![A-Za-z0-9])' : '');
   };
@@ -188,8 +179,16 @@ globalThis.TAKBON_PII = (() => {
       }
     }
     if (at) for (const r of out) { r[2] = at[r[2] - 1] + 1; r[1] = at[r[1]]; }
-    if (WORDS) { WORDS.lastIndex = 0; let m; while ((m = WORDS.exec(raw))) { const a = m.index, b = a + m[0].length; if (!out.some(r => a < r[2] && b > r[1])) out.push(['word', a, b]); } }   // 다른 규칙이 찾은 자리와 겹치면 그쪽을 따른다
-    return skip && skip.length ? out.filter(r => !skip.includes(r[0])) : out;   // 뺀 종류도 먼저 찾아 두어야 다른 종류로 잘못 잡히지 않는다
+    const kept = skip && skip.length ? out.filter(r => !skip.includes(r[0])) : out;   // 뺀 종류도 먼저 찾아 두어야 다른 종류로 잘못 잡히지 않는다
+    if (WORDS && !(skip || []).includes('word')) {                           // 내 단어: 다른 종류와 겹친 부분은 그쪽을 따르고, 나머지를 가린다
+      WORDS.lastIndex = 0; let m; const own = [];
+      while ((m = WORDS.exec(raw))) {
+        let left = [[m.index, m.index + m[0].length]]; for (const [, a, b] of kept) left = left.flatMap(([x, y]) => a >= y || b <= x ? [[x, y]] : [[x, a], [b, y]].filter(r => r[1] > r[0]));
+        for (const [x, y] of left) if (left.length === 1 && y - x === m[0].length || /[\p{L}\p{N}]/u.test(raw.slice(x, y))) own.push(['word', x, y]);
+      }
+      kept.push(...own);
+    }
+    return kept;
   }
   const dots = s => s.replace(/[A-Za-z0-9０-９]/g, '•');
   const KEYS = /([?&#](?:token|access_token|id_token|refresh_token|key|api_key|apikey|secret|password|passwd|pw|auth|session|sessionid|sig|signature|code)=)[^&#\s]+/gi;
@@ -456,6 +455,20 @@ globalThis.TAKBON_SCAN = (() => {
   const seen = el => el.checkVisibility ? el.checkVisibility(SEEN) : el.getClientRects().length > 0;
   const SKIP = /^(SCRIPT|STYLE|TEMPLATE|TEXTAREA|SELECT|OPTION|HEAD|TITLE|META|LINK)$/;   // 스크립트를 끈 페이지에서는 NOSCRIPT의 글이 보인다
   const TYPED = /^(text|tel|number|email|search|url)$/;
+  const CLEAR = /^rgba\(.*, 0\)$|\/ 0\)$/;                     // 투명한 글자색: rgba(…, 0) · color(… / 0). rgb(0, 0, 0)은 검은색이다
+  /** 같은 사이트 삽입 화면의 안쪽 자리를 바깥 자리로 옮기는 값 [왼, 위, 가로 배율, 세로 배율]. 돌리거나 비튼 것이면 null */
+  function frameAt(f) {
+    const view = f.ownerDocument.defaultView, c = view.getComputedStyle(f), r = f.getBoundingClientRect(), w = f.contentWindow, px = v => parseFloat(v) || 0;
+    for (let n = f; n; n = n.parentElement || n.getRootNode().host || null) {
+      const q = view.getComputedStyle(n); if (q.rotate && q.rotate !== 'none') return null;
+      if (q.transform !== 'none') { const m = new DOMMatrixReadOnly(q.transform); if (!m.is2D || Math.abs(m.b) > 1e-4 || Math.abs(m.c) > 1e-4 || m.a <= 0 || m.d <= 0) return null; }
+    }
+    const l = f.clientLeft + px(c.paddingLeft), t = f.clientTop + px(c.paddingTop);
+    if (!f.offsetWidth || !f.offsetHeight || !w || !w.innerWidth || !w.innerHeight) return [r.left + l, r.top + t, 1, 1];
+    const kx = r.width / f.offsetWidth, ky = r.height / f.offsetHeight, near1 = v => Math.abs(v - 1) < .02 ? 1 : v;
+    return [r.left + l * kx, r.top + t * ky, near1((f.clientWidth - px(c.paddingLeft) - px(c.paddingRight)) * kx / w.innerWidth), near1((f.clientHeight - px(c.paddingTop) - px(c.paddingBottom)) * ky / w.innerHeight)];
+  }
+  globalThis.TAKBON_FRAME = frameAt;
   const grow = (v, [l, t, r, b]) => ({ left: v.left - l, top: v.top - t, right: v.right + r, bottom: v.bottom + b, width: v.width + l + r, height: v.height + t + b });
   /** 글자 상자 밖으로 나온 획 · 그림자까지 덮을 여백 [왼, 위, 오른, 아래]. odd = 다른 자리에 비친 글(반사)이 있다 */
   function glow(el, css, up) {
@@ -476,7 +489,7 @@ globalThis.TAKBON_SCAN = (() => {
     const late = () => cut || (cut = seenNodes > 400000 || rects.length >= 20000 || performance.now() - t0 > 15000);
     const push = (type, r, more) => { if (r.right > X0 && r.bottom > Y0 && r.left < W && r.top < H) rects.push({ t: type, x: r.left, y: r.top, w: r.width, h: r.height, ...(more ? { c: 1 } : {}) }); };   // c = 앞 조각에 이어진 자리(몇 곳인지 셀 때 뺀다)
 
-    /* 한 문서(본문 · 섀도 루트 · 같은 사이트 삽입 화면). ox·oy = 이 문서 왼쪽 위의 창 좌표, frame = 삽입 화면이 보이는 상자 */
+    /* 한 문서(본문 · 섀도 루트 · 같은 사이트 삽입 화면). ox·oy = 이 문서 왼쪽 위의 창 좌표, sx·sy = 배율(확대하거나 줄인 삽입 화면), frame = 삽입 화면이 보이는 상자 */
     function doc(root, d, ox, oy, frame, depth, sx = 1, sy = 1) {
       const view = d.defaultView || window, styles = new Map(), done = new Set(), tags = [], hits = [];   // tags = 이름표로 보이는 자리, hits = 개인정보를 찾은 요소
       const css = el => { let c = styles.get(el); if (!c) styles.set(el, c = view.getComputedStyle(el)); return c; };
@@ -501,7 +514,7 @@ globalThis.TAKBON_SCAN = (() => {
         if (frame) { L = Math.max(L, frame.left); T = Math.max(T, frame.top); R = Math.min(R, frame.right); B = Math.min(B, frame.bottom); }
         return R - L >= 2 && B - T >= 2 ? { left: L, top: T, right: R, bottom: B, width: R - L, height: B - T } : null;
       };
-      const near = el => { if (sx !== 1 || sy !== 1) return true; const r = el.getBoundingClientRect(); return !r.width && !r.height ? true : r.right + ox > X0 - 2000 && r.left + ox < W + 2000 && r.bottom + oy > Y0 - 2000 && r.top + oy < H + 2000; };
+      const near = el => { const r = el.getBoundingClientRect(); return !r.width && !r.height ? true : r.right * sx + ox > X0 - 2000 && r.left * sx + ox < W + 2000 && r.bottom * sy + oy > Y0 - 2000 && r.top * sy + oy < H + 2000; };
       /* 회사가 공개한 연락처(페이지 바닥글의 대표 전화 · 이메일)는 알리지 않는다. 휴대전화는 알린다 */
       const company = () => false;
 
@@ -776,13 +789,13 @@ globalThis.TAKBON_SCAN = (() => {
           block(blockOf(el));
         } else {
           const tag = n.tagName; extra(n, tag);
-          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && (TYPED.test(n.type) || /^(?:date|button|submit|reset)$/.test(n.type)))) { if (near(n) && !/^rgba\(.*, 0\)$/.test(css(n).webkitTextFillColor)) inputs.push(n); }   // 글자를 투명하게 둔 입력칸(GitHub 코드 화면)은 뒤에 보이는 글자를 따로 본다
+          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && (TYPED.test(n.type) || /^(?:date|button|submit|reset)$/.test(n.type)))) { if (near(n) && !CLEAR.test(css(n).webkitTextFillColor)) inputs.push(n); }   // 글자를 투명하게 둔 입력칸(GitHub 코드 화면)은 뒤에 보이는 글자를 따로 본다
           else if ((tag === 'IFRAME' || tag === 'FRAME') && depth < 3) {
             let sub = null; try { sub = n.contentDocument; } catch { }
             if (!sub || !sub.body) { cannot('frame', n, 24, 14); continue; }
             if (!near(n) || !seen(n)) continue;
-            const r = n.getBoundingClientRect(), v = shown(n, r), f = TAKBON_FRAME(n);
-            if (v && !f) { cannot('frame', n, 24, 14); continue; }                       // 돌린 삽입 화면은 자리를 맞출 수 없다
+            const v = shown(n, n.getBoundingClientRect()), f = v && frameAt(n);
+            if (v && !f) { cannot('frame', n, 24, 14); continue; }                      // 돌린 삽입 화면은 자리를 맞출 수 없다
             if (v) doc(sub.body, sub, ox + sx * f[0], oy + sy * f[1], v, depth + 1, sx * f[2], sy * f[3]);
           } else if (tag === 'IMG' || tag === 'CANVAS' || tag === 'VIDEO') { cannot('image', n, 60, 14); if (tag === 'IMG' && !n.naturalWidth && n.alt) whole(n, n.alt); }
           else if (tag === 'EMBED' || tag === 'OBJECT' || tag === 'IFRAME') cannot('frame', n, 24, 14);

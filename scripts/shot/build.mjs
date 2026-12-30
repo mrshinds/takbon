@@ -15,7 +15,7 @@ swap('이름표로 찾는 종류에 메신저', "'password', 'secret'].filter(",
 swap('모든 글을 살펴본다', "const GATE = /[\\d@０-９]|pass|pw|비번|비밀 ?번호|암호|패스워드/i;", 'const GATE = /\\S/;');
 swap('살펴볼 양', 'seenNodes > 80000 || rects.length >= 1500 || performance.now() - t0 > 1500', 'seenNodes > 400000 || rects.length >= 20000 || performance.now() - t0 > 15000');
 swap('범위에 걸친 것만', 'if (r.width >= 2 && r.height >= 2 && r.right > 0 && r.bottom > 0 && r.left < W && r.top < H)', 'if (r.right > X0 && r.bottom > Y0 && r.left < W && r.top < H)');
-swap('가까이 있는 요소', 'r.right + ox > -300 && r.left + ox < W + 300 && r.bottom + oy > -300 && r.top + oy < H + 300', 'r.right + ox > X0 - 2000 && r.left + ox < W + 2000 && r.bottom + oy > Y0 - 2000 && r.top + oy < H + 2000');
+swap('가까이 있는 요소', 'r.right * sx + ox > -300 && r.left * sx + ox < W + 300 && r.bottom * sy + oy > -300 && r.top * sy + oy < H + 300', 'r.right * sx + ox > X0 - 2000 && r.left * sx + ox < W + 2000 && r.bottom * sy + oy > Y0 - 2000 && r.top * sy + oy < H + 2000');
 swap('바닥글의 연락처도 가린다', "const company = (type, text, el) => (type === 'email' || (type === 'phone' && !/^\\D*(?:82\\D*)?0?1[016789]/.test(text))) && !!el.closest('footer,[role=\"contentinfo\"],#footer');", 'const company = () => false;');
 swap('바닥글의 이름표도 본다', "const FOOT = 'footer,[role=\"contentinfo\"],#footer';", "const FOOT = ':not(*)';");
 swap('여백 · 그림자까지 덮고, 따라갈 글로 적는다', 'lines.forEach((v, i) => push(type, v, i > 0));', 'const g = glow(el, css, up); if (g.odd) odd[type] = (odd[type] || 0) + 1; if (lines.length) live.push({ of: range, d, g: g.by(lines[0].height) }); lines.forEach((v, i) => push(type, grow(v, g.by(v.height)), i > 0));');
@@ -25,21 +25,14 @@ swap('이름표가 있는 입력칸도 따라간다', "shown(el, el.getBoundingC
 swap('짧은 값과 안내 글도 본다', 'if (x.v.length >= 7 || PII.hasWord(x.v))', 'if (x.v.length >= 4 || PII.hasWord(x.v))');
 swap('빈 칸의 안내 글', "const val = el => el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text.trim() : '') : el.value.trim();", "const val = el => el.tagName === 'SELECT' ? (el.multiple || el.size > 1 ? [...el.options].map(o => o.text.trim()).join('\\u0000') : el.selectedOptions[0] ? el.selectedOptions[0].text.trim() : '') : el.value.trim() || (el.placeholder || '').trim();");
 swap('단추에 적힌 글', "(tag === 'INPUT' && (TYPED.test(n.type) || n.type === 'date'))", "(tag === 'INPUT' && (TYPED.test(n.type) || /^(?:date|button|submit|reset)$/.test(n.type)))");
-swap('투명한 글자만 건너뛴다(3.5의 식은 검은 글자도 투명하다고 본다)', '/, 0\\)$/.test(css(n).webkitTextFillColor)', '/^rgba\\(.*, 0\\)$/.test(css(n).webkitTextFillColor)');
 swap('읽지 못한 자리: 범위', 'v.right > 0 && v.bottom > 0 && v.left < W && v.top < H) open.push', 'v.right > X0 && v.bottom > Y0 && v.left < W && v.top < H) open.push');
 swap('읽지 못한 그림의 크기', "cannot('image', n, 240, 120);", "{ cannot('image', n, 60, 14); if (tag === 'IMG' && !n.naturalWidth && n.alt) whole(n, n.alt); }");
-swap('읽지 못한 프레임의 크기', "cannot('frame', n, 40, 40)", "cannot('frame', n, 24, 14)", 2);
+swap('읽지 못한 프레임의 크기', "cannot('frame', n, 40, 40)", "cannot('frame', n, 24, 14)", 3);
 swap('섀도 루트(닫힌 것까지)', "else if (n.shadowRoot || tag.includes('-')) {\n            let sh = n.shadowRoot; try { sh = sh || (chrome.dom && chrome.dom.openOrClosedShadowRoot(n)); } catch { }", 'else {\n            const sh = n.shadowRoot || TAKBON_CLOSED.get(n);');
 swap('요소마다 더 볼 것', 'const tag = n.tagName;\n', 'const tag = n.tagName; extra(n, tag);\n');
 swap('문서 모으기', '      const inputs = [], lines = new Set();\n', '      docs.push(root === d.body ? d : root);\n      const inputs = [], lines = new Set();\n');
 swap('나란한 조각 잇기', '      if (inputs.length) fields(inputs);\n', '      for (const b of rows) { if (late()) break; joined(b); }\n      if (inputs.length) fields(inputs);\n');
 swap('돌려주는 것', 'return { rects, cut, open };', 'return { rects, cut, open, live, docs, odd };');
-/* 크기를 바꾼(zoom · scale) 삽입 화면: 자리에 배율까지 곱한다 */
-swap('배율 받기', 'function doc(root, d, ox, oy, frame, depth) {', 'function doc(root, d, ox, oy, frame, depth, sx = 1, sy = 1) {');
-swap('배율 곱하기', 'L += ox; R += ox; T += oy; B += oy;', 'L = L * sx + ox; R = R * sx + ox; T = T * sy + oy; B = B * sy + oy;');
-swap('배율이 있으면 가까운지 따지지 않는다', 'const near = el => { const r', 'const near = el => { if (sx !== 1 || sy !== 1) return true; const r');
-swap('삽입 화면의 자리', "const r = n.getBoundingClientRect(), c = css(n), v = shown(n, r);\n            if (v) doc(sub.body, sub, ox + r.left + n.clientLeft + parseFloat(c.paddingLeft || 0), oy + r.top + n.clientTop + parseFloat(c.paddingTop || 0), v, depth + 1);", "const r = n.getBoundingClientRect(), v = shown(n, r), f = TAKBON_FRAME(n);\n            if (v && !f) { cannot('frame', n, 24, 14); continue; }                       // 돌린 삽입 화면은 자리를 맞출 수 없다\n            if (v) doc(sub.body, sub, ox + sx * f[0], oy + sy * f[1], v, depth + 1, sx * f[2], sy * f[3]);");
-swap('섀도 루트에도 배율', 'if (sh) doc(sh, d, ox, oy, frame, depth);', 'if (sh) doc(sh, d, ox, oy, frame, depth, sx, sy);');
 swap('더 보는 함수', '      const walker = d.createTreeWalker(', `      /* 상자 전체를 덮는다(글자마다의 자리를 알 수 없는 것) */
       function whole(el, text, unsure) {
         const f = PII.find(text, skip); if (!f.length || !near(el) || !seen(el)) return;
@@ -81,15 +74,6 @@ const HEAD = `/* 이 파일은 scripts/shot/build.mjs가 만든다. 직접 고�
  * 크롬 확장 탁본의 찾기 규칙(pii.js · label.js · content.js)에 서버용 규칙을 얹은 것으로, 찍을 페이지 쪽에서 돈다. 네트워크를 쓰지 않는다 */
 'use strict';
 globalThis.TAKBON_CLOSED = new WeakMap();
-/** 삽입 화면의 안쪽 좌표를 바깥 좌표로 옮기는 값 [왼, 위, 가로 배율, 세로 배율]. 돌리거나 비튼 것이면 null */
-globalThis.TAKBON_FRAME = f => {
-  const view = f.ownerDocument.defaultView, c = view.getComputedStyle(f), r = f.getBoundingClientRect(), w = f.contentWindow;
-  for (let n = f; n; n = n.parentElement || (n.getRootNode().host || null)) { const q = view.getComputedStyle(n), m = q.transform === 'none' ? null : new DOMMatrixReadOnly(q.transform); if (m && (!m.is2D || Math.abs(m.b) > 1e-4 || Math.abs(m.c) > 1e-4 || m.a <= 0 || m.d <= 0) || (q.rotate && q.rotate !== 'none')) return null; }
-  if (!f.offsetWidth || !f.offsetHeight || !w || !w.innerWidth || !w.innerHeight) return [r.left, r.top, 1, 1];
-  const px = v => parseFloat(v) || 0, kx = r.width / f.offsetWidth, ky = r.height / f.offsetHeight, l = f.clientLeft + px(c.paddingLeft), t = f.clientTop + px(c.paddingTop);
-  const near1 = v => Math.abs(v - 1) < .02 ? 1 : v, sx = near1((f.clientWidth - px(c.paddingLeft) - px(c.paddingRight)) * kx / w.innerWidth), sy = near1((f.clientHeight - px(c.paddingTop) - px(c.paddingBottom)) * ky / w.innerHeight);
-  return [r.left + l * kx, r.top + t * ky, sx, sy];
-};
 `;
 const SCAN = `/* ---------- 화면에서 찾기(content.js) ---------- */
 globalThis.TAKBON_SCAN = (() => {
@@ -98,6 +82,8 @@ globalThis.TAKBON_SCAN = (() => {
   ${content.match(/const seen = el => el\.checkVisibility[^\n]*/)[0]}
   ${content.match(/const SKIP = \/\^\(SCRIPT[^\n]*/)[0].replace('|NOSCRIPT', '')}   // 스크립트를 끈 페이지에서는 NOSCRIPT의 글이 보인다
   ${content.match(/const TYPED = [^\n]*/)[0]}
+  ${content.slice(content.indexOf('const CLEAR = '), from).trimEnd()}
+  globalThis.TAKBON_FRAME = frameAt;
   const grow = (v, [l, t, r, b]) => ({ left: v.left - l, top: v.top - t, right: v.right + r, bottom: v.bottom + b, width: v.width + l + r, height: v.height + t + b });
   /** 글자 상자 밖으로 나온 획 · 그림자까지 덮을 여백 [왼, 위, 오른, 아래]. odd = 다른 자리에 비친 글(반사)이 있다 */
   function glow(el, css, up) {

@@ -51,5 +51,9 @@ for (const [s, want] of [['Kim called', 'Kim'], ['KIM', 'KIM'], ['Kimchi', ''], 
   const h = find(s).filter(r => r[0] === 'word').map(r => s.slice(r[1], r[2])).join('|'); ok(h === want, '내 단어', s, h); }
 ok(find('kim@example.com').map(r => r[0]).join() === 'email', '이메일 속 단어는 이메일로'); ok(find('Kim 010-1234-5678').length === 2, '단어와 번호 함께');
 ok(mask('홍길동 상담 Kim') === '••• 상담 •••', '글에서 가리기', mask('홍길동 상담 Kim')); ok(!find('Kim', ['word']).length, '단어 빼기');
+/* 3.5.1: 기호가 든 낱말 · 다른 종류와 겹친 낱말 */
+for (const w of ['가-나', 'Project-X', 'A/B', 'a.b*c+d?(e)[f]{g}^$|\\h', '-끝-', 'C++', '100%-할인']) { let r = null; try { globalThis.TAKBON_PII.setWords([w]); r = globalThis.TAKBON_PII.find('앞 ' + w + ' 뒤'); } catch (e) { r = e; } ok(Array.isArray(r) && r.length === 1 && r[0][0] === 'word' && r[0][1] === 2 && r[0][2] === 2 + w.length, '기호가 든 낱말', w, r); }
+{ const s = '오늘 홍길동 010-1234-5678 끝', at = r => r.map(([t, a, b]) => t + ':' + s.slice(a, b)).sort().join('|'); globalThis.TAKBON_PII.setWords(['홍길동 010-1234-5678']); ok(at(globalThis.TAKBON_PII.find(s, ['phone'])) === 'word:홍길동 010-1234-5678', '끈 종류와 겹친 낱말', at(globalThis.TAKBON_PII.find(s, ['phone']))); ok(at(globalThis.TAKBON_PII.find(s)) === 'phone:010-1234-5678|word:홍길동 ', '켠 종류와 겹친 낱말', at(globalThis.TAKBON_PII.find(s))); ok(globalThis.TAKBON_PII.mask(s) === '오늘 ••• •••-••••-•••• 끝', '겹친 낱말 글에서 가리기', globalThis.TAKBON_PII.mask(s)); globalThis.TAKBON_PII.setWords([]); }
+
 W.setWords([]); ok(!find('Kim 홍길동').length, '단어를 지우면 찾지 않음');
 console.log(`${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);

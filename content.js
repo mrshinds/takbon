@@ -480,6 +480,19 @@
   const PII = globalThis.TAKBON_PII, LABEL = globalThis.TAKBON_LABEL;
   const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA|SELECT|OPTION|HEAD|TITLE|META|LINK)$/;
   const TYPED = /^(text|tel|number|email|search|url)$/;
+  const CLEAR = /^rgba\(.*, 0\)$|\/ 0\)$/;                     // 투명한 글자색: rgba(…, 0) · color(… / 0). rgb(0, 0, 0)은 검은색이다
+  /** 같은 사이트 삽입 화면의 안쪽 자리를 바깥 자리로 옮기는 값 [왼, 위, 가로 배율, 세로 배율]. 돌리거나 비튼 것이면 null */
+  function frameAt(f) {
+    const view = f.ownerDocument.defaultView, c = view.getComputedStyle(f), r = f.getBoundingClientRect(), w = f.contentWindow, px = v => parseFloat(v) || 0;
+    for (let n = f; n; n = n.parentElement || n.getRootNode().host || null) {
+      const q = view.getComputedStyle(n); if (q.rotate && q.rotate !== 'none') return null;
+      if (q.transform !== 'none') { const m = new DOMMatrixReadOnly(q.transform); if (!m.is2D || Math.abs(m.b) > 1e-4 || Math.abs(m.c) > 1e-4 || m.a <= 0 || m.d <= 0) return null; }
+    }
+    const l = f.clientLeft + px(c.paddingLeft), t = f.clientTop + px(c.paddingTop);
+    if (!f.offsetWidth || !f.offsetHeight || !w || !w.innerWidth || !w.innerHeight) return [r.left + l, r.top + t, 1, 1];
+    const kx = r.width / f.offsetWidth, ky = r.height / f.offsetHeight, near1 = v => Math.abs(v - 1) < .02 ? 1 : v;
+    return [r.left + l * kx, r.top + t * ky, near1((f.clientWidth - px(c.paddingLeft) - px(c.paddingRight)) * kx / w.innerWidth), near1((f.clientHeight - px(c.paddingTop) - px(c.paddingBottom)) * ky / w.innerHeight)];
+  }
   function scanPII(skip, words) {
     PII.setWords(words); words = !!(words && words.length);
     const rects = [], open = [], t0 = performance.now(), W = innerWidth, H = innerHeight;
@@ -489,8 +502,8 @@
     const late = () => cut || (cut = seenNodes > 80000 || rects.length >= 1500 || performance.now() - t0 > 1500);
     const push = (type, r, more) => { if (r.width >= 2 && r.height >= 2 && r.right > 0 && r.bottom > 0 && r.left < W && r.top < H) rects.push({ t: type, x: r.left, y: r.top, w: r.width, h: r.height, ...(more ? { c: 1 } : {}) }); };   // c = 앞 조각에 이어진 자리(몇 곳인지 셀 때 뺀다)
 
-    /* 한 문서(본문 · 섀도 루트 · 같은 사이트 삽입 화면). ox·oy = 이 문서 왼쪽 위의 창 좌표, frame = 삽입 화면이 보이는 상자 */
-    function doc(root, d, ox, oy, frame, depth) {
+    /* 한 문서(본문 · 섀도 루트 · 같은 사이트 삽입 화면). ox·oy = 이 문서 왼쪽 위의 창 좌표, sx·sy = 배율(확대하거나 줄인 삽입 화면), frame = 삽입 화면이 보이는 상자 */
+    function doc(root, d, ox, oy, frame, depth, sx = 1, sy = 1) {
       const view = d.defaultView || window, styles = new Map(), done = new Set(), tags = [], hits = [];   // tags = 이름표로 보이는 자리, hits = 개인정보를 찾은 요소
       const css = el => { let c = styles.get(el); if (!c) styles.set(el, c = view.getComputedStyle(el)); return c; };
       const inline = el => /^(inline|contents|ruby)/.test(css(el).display);
@@ -510,11 +523,11 @@
           if (c.position === 'fixed') break;
           if (c.position === 'absolute') free = true;
         }
-        L += ox; R += ox; T += oy; B += oy;
+        L = L * sx + ox; R = R * sx + ox; T = T * sy + oy; B = B * sy + oy;
         if (frame) { L = Math.max(L, frame.left); T = Math.max(T, frame.top); R = Math.min(R, frame.right); B = Math.min(B, frame.bottom); }
         return R - L >= 2 && B - T >= 2 ? { left: L, top: T, right: R, bottom: B, width: R - L, height: B - T } : null;
       };
-      const near = el => { const r = el.getBoundingClientRect(); return !r.width && !r.height ? true : r.right + ox > -300 && r.left + ox < W + 300 && r.bottom + oy > -300 && r.top + oy < H + 300; };
+      const near = el => { const r = el.getBoundingClientRect(); return !r.width && !r.height ? true : r.right * sx + ox > -300 && r.left * sx + ox < W + 300 && r.bottom * sy + oy > -300 && r.top * sy + oy < H + 300; };
       /* 회사가 공개한 연락처(페이지 바닥글의 대표 전화 · 이메일)는 알리지 않는다. 휴대전화는 알린다 */
       const company = (type, text, el) => (type === 'email' || (type === 'phone' && !/^\D*(?:82\D*)?0?1[016789]/.test(text))) && !!el.closest('footer,[role="contentinfo"],#footer');
 
@@ -752,18 +765,19 @@
           block(blockOf(el));
         } else {
           const tag = n.tagName;
-          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && (TYPED.test(n.type) || n.type === 'date'))) { if (near(n) && !/, 0\)$/.test(css(n).webkitTextFillColor)) inputs.push(n); }   // 글자를 투명하게 둔 입력칸(GitHub 코드 화면)은 뒤에 보이는 글자를 따로 본다
+          if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && (TYPED.test(n.type) || n.type === 'date'))) { if (near(n) && !CLEAR.test(css(n).webkitTextFillColor)) inputs.push(n); }   // 글자를 투명하게 둔 입력칸(GitHub 코드 화면)은 뒤에 보이는 글자를 따로 본다
           else if ((tag === 'IFRAME' || tag === 'FRAME') && depth < 3) {
             let sub = null; try { sub = n.contentDocument; } catch { }
             if (!sub || !sub.body) { cannot('frame', n, 40, 40); continue; }
             if (!near(n) || !seen(n)) continue;
-            const r = n.getBoundingClientRect(), c = css(n), v = shown(n, r);
-            if (v) doc(sub.body, sub, ox + r.left + n.clientLeft + parseFloat(c.paddingLeft || 0), oy + r.top + n.clientTop + parseFloat(c.paddingTop || 0), v, depth + 1);
+            const v = shown(n, n.getBoundingClientRect()), f = v && frameAt(n);
+            if (v && !f) { cannot('frame', n, 40, 40); continue; }                      // 돌린 삽입 화면은 자리를 맞출 수 없다
+            if (v) doc(sub.body, sub, ox + sx * f[0], oy + sy * f[1], v, depth + 1, sx * f[2], sy * f[3]);
           } else if (tag === 'IMG' || tag === 'CANVAS' || tag === 'VIDEO') cannot('image', n, 240, 120);
           else if (tag === 'EMBED' || tag === 'OBJECT' || tag === 'IFRAME') cannot('frame', n, 40, 40);
           else if (n.shadowRoot || tag.includes('-')) {
             let sh = n.shadowRoot; try { sh = sh || (chrome.dom && chrome.dom.openOrClosedShadowRoot(n)); } catch { }
-            if (sh) doc(sh, d, ox, oy, frame, depth);
+            if (sh) doc(sh, d, ox, oy, frame, depth, sx, sy);
           }
         }
       }
